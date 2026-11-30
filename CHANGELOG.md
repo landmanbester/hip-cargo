@@ -5,11 +5,100 @@ All notable changes to hip-cargo are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0rc1] - 2026-11-30
+
+### Added
+
+- **runner**: Fall back when an extra the run needs is missing
+- **init**: Scaffold a two-way round-trip test that discovers commands
+
+### CI
+
+- Drop dead uv cache steps and tidy changelog entries
+- Test the release commit before publishing to PyPI
+- Run CI on pull requests only and drop the [skip checks] gate
+- **init**: Test the lightweight install on Python 3.10 in the template
+- Publish multi-arch images and bracket the CI Python matrix
+- Cancel superseded container builds on the same ref
+- Publish the container on main and on demand, not on every PR push
+
+### Changed
+
+- Remove dead code and the typing-extensions dependency
+
+### Dependencies
+
+- **docker**: Bump the image's uv to 0.13.9 and let Dependabot track it
+- Bump packages with open security advisories
+
+### Documentation
+
+- Document installing next to stimela and cult-cargo with Pydantic 2
+- **wiki**: Restamp container-execution at the extras changes
+- Say why py.typed is there
+- **wiki**: Record import-time fallback checks and the image race
+- Raise fallback-requesting ImportErrors at core import time
+- **wiki**: Note the local typer import in the fallback
+- **wiki**: Record release testing and the fallback reason
+- Require up-to-date branches and fix the onboard check names
+- Note git sources in the image build and refresh the wiki
+- **rules**: Scope the LibCST requirement to the generators
+- **init**: Show the python_version marker for 3.11-only full deps
+- Configure agent skills (issue tracker, triage labels, domain docs)
+
+### Fixed
+
+- **generate-function**: Accept a command named get_container_image
+- **init**: Let test_extras accept a package's own aggregate extras
+- **init**: Simulate os_name for each platform in test_extras
+- **init**: Test only full on arm64 and keep every extra off 3.10
+- **runner**: Refuse an extra with nothing for this Python, warn on versions
+- **runner**: Convert a string default as Typer does before comparing
+- **generate-function**: Alias helpers a command's name would hide
+- **generate-function**: Reject a remote ruff config with a clear error
+- **generate-function**: Keep symlinked ruff configs and catch OSError
+- **generate-function**: Pass the ruff config as an absolute path
+- **init**: Ignore bare annotations when finding the core function
+- **init**: Skip aliased and conditional core functions in the contract check
+- **init**: Fail the template contract check on a stale core import
+- **init**: Run stage-less pre-commit hooks once per commit
+- **generate-function**: Re-import typer only when the name is shadowed
+- **generate-function**: Import typer locally for the fallback message
+- **generate-function**: Print why --backend auto fell back to a container
+- **generate-function**: Re-raise ImportErrors from the command's own package
+- **docker**: Install container images from uv.lock
+- **templates**: Make the round-trip test template ruff-clean as shipped
+- **init**: Keep the pre-commit ruff equal to the locked ruff
+- **templates**: Restore OCI labels on multi-arch container images
+- **generate-cabs**: Handle embedded newlines and typer.Option(default=...)
+- **generate-cabs**: Check that cab YAML loads back as the source value
+- **generate-function**: Import UPath-backed path types from hip_cargo
+- **generate-function**: Keep wrapper locals from shadowing the command
+- **generate-function**: Guard only the core import in generated wrappers
+- **generate-function**: Restore the import that decides import wrapping
+
+### Miscellaneous
+
+- Run the generate-cabs hooks through the locked hip-cargo
+
+### Testing
+
+- Pin the release test Python to the newest CI Python
+- Skip the typer-named command case on Python 3.14
+- **init**: Prove the template contract checks fail on broken contracts
+- **init**: Check the core signature and CLI registration in scaffolds
+- Fail when the template's uv or uv_build drifts from hip-cargo's
+- Annotate the labels test's return type
+- **init**: Fail on a committed cab whose CLI module was deleted
+- Add return type hints to the roundtrip tests
+- Prune redundant and vacuous tests
+
+
 ## [0.4.0] - 2026-09-23
 
 ### Added
 
-- Remove monitoring stack and transpile
+- **BREAKING:** Remove monitoring stack and transpile
 
 ### CI
 
@@ -18,8 +107,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Dependencies
 
 - Upgrade lockfile to clear open security alerts
-- Update uv-build requirement (#92) ([#92](https://github.com/landmanbester/hip-cargo/pull/92))
-- Bump the python-minor-patch group across 1 directory with 13 updates (#89) ([#89](https://github.com/landmanbester/hip-cargo/pull/89))
+- Update uv-build requirement ([#92](https://github.com/landmanbester/hip-cargo/pull/92))
+- Bump the python-minor-patch group across 1 directory with 13 updates ([#89](https://github.com/landmanbester/hip-cargo/pull/89))
 
 ### Documentation
 
@@ -39,7 +128,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **cabs**: Stop emitting broken or mistyped cab YAML
 - **init**: Keep the template hip-cargo floor PEP 508-valid
 - **init**: Make pyproject template valid TOML and current
-- Sprint 2026-09-18 — dependabot policy, init template, writable mounts, optional choices (#101) ([#101](https://github.com/landmanbester/hip-cargo/pull/101))
+- Sprint 2026-09-18 — dependabot policy, init template, writable mounts, optional choices ([#101](https://github.com/landmanbester/hip-cargo/pull/101))
 
 ### Miscellaneous
 
@@ -381,8 +470,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a cron job every Monday and Thursday @ 2h30am UTC
 - Prevent pull_request action triggering exclusively on the main branch
 - Revert "Update github actions on clause"
-
-This reverts commit 25e9d432ef5b5a2678a8057eeca2647103d746f0.
 - Update github actions on clause
 - Address copilot comments
 - Add backend fallback logic and keep track of rich_help_panel in stimela parameter metadata
@@ -442,8 +529,6 @@ This reverts commit 25e9d432ef5b5a2678a8057eeca2647103d746f0.
 
 - Bump version to 0.1.3
 - Update .github/workflows/update-cabs.yml
-
-Co-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>
 - Use privileged app to run update-cabs workflow
 - Remove files filter from cab gen pre-commit
 - Use tbump to also bump cab versions before pushing to PYPI
@@ -557,14 +642,8 @@ Co-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>
 - Add pre-commit hooks
 - Restructure into hip-cargo format
 - Update README.md
-
-Co-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>
 - Update .github/workflows/publish-container.yml
-
-Co-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>
 - Update Dockerfile
-
-Co-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>
 - Add dockerfile and publish-container workflow
 - Add instructions for associating a container on ghcr.io with package
 - Add .devcontainer for codespaces
@@ -615,6 +694,7 @@ Co-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>
 - Initial commit
 
 
+[0.5.0rc1]: https://github.com/landmanbester/hip-cargo/compare/v0.4.0...v0.5.0rc1
 [0.4.0]: https://github.com/landmanbester/hip-cargo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/landmanbester/hip-cargo/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/landmanbester/hip-cargo/compare/v0.2.1...v0.2.2
