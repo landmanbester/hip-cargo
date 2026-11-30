@@ -1,5 +1,6 @@
 """Container fallback execution for hip-cargo CLI commands."""
 
+import inspect
 import os
 import shlex
 import shutil
@@ -12,6 +13,7 @@ from pathlib import Path, PurePath
 from upath import UPath
 
 from hip_cargo.utils.config import get_container_gpu, get_container_run_args
+from hip_cargo.utils.extras import NATIVE_EXTRA, require_extras
 from hip_cargo.utils.metadata import StimelaMeta
 
 CONTAINER_RUNTIMES = ["apptainer", "singularity", "docker", "podman"]
@@ -311,8 +313,6 @@ def _hints_with_extras(func: typing.Callable) -> dict[str, typing.Any]:
     resolves string annotations without that wrapping on all supported
     Pythons.
     """
-    import inspect
-
     return inspect.get_annotations(func, eval_str=True)
 
 
@@ -464,6 +464,76 @@ def _collect_remote_protocols(func: typing.Callable, params: dict[str, typing.An
         if scheme and scheme not in _LOCAL_PROTOCOLS:
             protocols.add(scheme)
     return protocols
+
+
+def preflight(func: typing.Callable, params: dict[str, typing.Any]) -> None:
+    """Check that a command can run natively, before it does any work.
+
+    The generated wrapper calls this inside its ``except ImportError`` guard, so
+    an ``ImportError`` here falls back to the container (``--backend auto``) or
+    stops the run (``--backend native``). It checks, in order:
+
+    1. the package's ``full`` extra, and the extra of each parameter that is set
+       away from its default and declares
+       ``StimelaMeta(metadata={"requires_extra": "<extra>"})``, are installed
+       (read from package metadata; see :mod:`hip_cargo.utils.extras`);
+    2. remote URIs, via :func:`preflight_remote_must_exist`.
+
+    Raises:
+        ImportError: An extra or a remote protocol's fsspec backend is not installed.
+        ValueError: A parameter declares an extra the package does not define.
+        typer.Exit: A ``must_exist`` remote URI does not exist (code 1).
+    """
+    # The distribution name the wrapper also uses for the image: pfb_imaging -> pfb-imaging.
+    package = (func.__module__ or "").split(".")[0]
+    if package:
+        require_extras(package.replace("_", "-"), [NATIVE_EXTRA, *_extras_for_params(func, params)])
+    preflight_remote_must_exist(func, params)
+
+
+def _extras_for_params(func: typing.Callable, params: dict[str, typing.Any]) -> list[str]:
+    """Extras declared by ``requires_extra`` on parameters this run sets away from their default."""
+    signature = inspect.signature(func)
+    hints = _hints_with_extras(func)
+    extras: list[str] = []
+    for name, meta in _extract_stimela_meta_from_hints(func).items():
+        declared = (meta.get("metadata") or {}).get("requires_extra")
+        if not declared or name not in params:
+            continue
+        parameter = signature.parameters.get(name)
+        default = parameter.default if parameter is not None else inspect.Parameter.empty
+        if _is_default(params[name], default, _option_parser(hints.get(name))):
+            continue
+        extras.extend([declared] if isinstance(declared, str) else declared)
+    return extras
+
+
+def _option_parser(hint: typing.Any) -> typing.Callable | None:
+    """The ``parser=`` of the ``typer.Option``/``typer.Argument`` in an Annotated hint, if any."""
+    for info in getattr(hint, "__metadata__", ()):
+        parser = getattr(info, "parser", None)
+        if callable(parser):
+            return parser
+    return None
+
+
+def _is_default(value: typing.Any, default: typing.Any, parser: typing.Callable | None = None) -> bool:
+    """Whether a parameter still has its default.
+
+    Typer converts a string default as it would a command-line value: with the
+    option's parser, else by the parameter's type. So a path declared
+    ``= "./out.zarr/"`` arrives as ``UPath("out.zarr")``.
+    """
+    if default is inspect.Parameter.empty:
+        return False
+    if value == default:
+        return True
+    if not isinstance(default, str) or value is None:
+        return False
+    try:
+        return (parser or type(value))(default) == value
+    except (TypeError, ValueError):
+        return False
 
 
 def preflight_remote_must_exist(func: typing.Callable, params: dict[str, typing.Any]) -> None:

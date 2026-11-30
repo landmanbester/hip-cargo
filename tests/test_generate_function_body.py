@@ -183,7 +183,7 @@ class TestGenerateFunctionBodyWithImage:
 
         assert code.count("dict(") == 1
         assert code.count("required_param=required_param,") == 1
-        assert "preflight_remote_must_exist(run, params)" in code
+        assert "preflight(run, params)" in code
 
     @pytest.mark.unit
     def test_no_parameters_gives_an_empty_params_dict(self) -> None:

@@ -526,18 +526,29 @@ def _local_name(name: str, func_name: str) -> str:
     return f"{name}_" if name == func_name else name
 
 
+def _import_helper(module: str, name: str, func_name: str) -> str:
+    """Import a hip-cargo helper, aliased if its name is the wrapper's own."""
+    local = _local_name(name, func_name)
+    alias = f" as {local}" if local != name else ""
+    return f"from {module} import {name}{alias}  # noqa: E402"
+
+
 def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outputs: dict[str, Any]) -> list[str]:
     """
     Generate the function body: build the parameters once, then dispatch.
 
     The parameters are collected into a single ``params`` dict, which feeds the
-    remote pre-flight, the core call and (when the cab has an image) the container
+    pre-flight, the core call and (when the cab has an image) the container
     fallback. Binding it before anything else also means a later local cannot
     shadow a parameter, e.g. the resolved container ``image``.
 
-    When the cab has an image, only the imports and the remote pre-flight are
-    guarded by ``except ImportError``: those are how a missing ``[full]`` install
-    or fsspec backend shows up, and neither has side effects. The core call runs
+    When the cab has an image, only the pre-flight and the imports are guarded
+    by ``except ImportError``: those are how a missing install shows up, and
+    neither has side effects. The pre-flight (``hip_cargo.utils.runner.preflight``)
+    reads package metadata to check the ``[full]`` extra and any extra a parameter
+    set for this run declares with ``requires_extra``, then checks the fsspec
+    backend of each remote URI; importing ``core/`` catches the rest, including a
+    package's own module-level checks. The core call runs
     outside the ``try``, so an ``ImportError`` raised during the run propagates
     instead of silently re-running the command in a container. An ``ImportError``
     whose ``name`` lies in the command's own package (a renamed symbol, a deleted
@@ -569,6 +580,9 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
     image_var = _local_name("image", func_name)
     exc_var = _local_name("exc", func_name)
     typer_var = _local_name("typer", func_name)
+    preflight_var = _local_name("preflight", func_name)
+    image_fn = _local_name("get_container_image", func_name)
+    run_fn = _local_name("run_in_container", func_name)
 
     param_names = [name.replace("-", "_") for name in [*inputs, *outputs]]
     lines = []
@@ -580,15 +594,16 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
         lines.append(f"    {params_var} = {{}}")
     lines.append("")
 
-    # The pre-flight calls .exists() on remote UPaths, which raises ImportError
-    # when the fsspec backend is missing, so it belongs with the guarded imports.
+    # The pre-flight raises ImportError when an extra this run needs, or the
+    # fsspec backend of a remote URI, is missing, so it belongs with the guarded
+    # imports. It runs first, so a missing extra is reported by name.
     def dispatch_imports(indent: str) -> list[str]:
         return [
-            f"{indent}from hip_cargo.utils.runner import preflight_remote_must_exist  # noqa: E402",
-            f"{indent}from {import_path} import {core_func_name} as {core_func_name}_core  # noqa: E402",
+            f"{indent}{_import_helper('hip_cargo.utils.runner', 'preflight', func_name)}",
             "",
-            f"{indent}# Pre-flight must_exist for remote URIs before dispatching.",
-            f"{indent}preflight_remote_must_exist({func_name}, {params_var})",
+            f"{indent}# Check the extras this run needs and remote must_exist URIs before any work.",
+            f"{indent}{preflight_var}({func_name}, {params_var})",
+            f"{indent}from {import_path} import {core_func_name} as {core_func_name}_core  # noqa: E402",
         ]
 
     if not has_image:
@@ -620,14 +635,14 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
     lines.append("            return")
     lines.append("")
     lines.append("    # Resolve container image from installed package metadata")
-    lines.append("    from hip_cargo.utils.config import get_container_image  # noqa: E402")
-    lines.append("    from hip_cargo.utils.runner import run_in_container  # noqa: E402")
+    lines.append(f"    {_import_helper('hip_cargo.utils.config', 'get_container_image', func_name)}")
+    lines.append(f"    {_import_helper('hip_cargo.utils.runner', 'run_in_container', func_name)}")
     lines.append("")
-    lines.append(f'    {image_var} = get_container_image("{dist_name}")')
+    lines.append(f'    {image_var} = {image_fn}("{dist_name}")')
     lines.append(f"    if {image_var} is None:")
     lines.append(f'        raise RuntimeError("No Container URL in {dist_name} metadata.")')
     lines.append("")
-    lines.append("    run_in_container(")
+    lines.append(f"    {run_fn}(")
     lines.append(f"        {func_name},")
     lines.append(f"        {params_var},")
     lines.append(f"        image={image_var},")

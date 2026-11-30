@@ -38,10 +38,10 @@ def choices_demo(
         precision=precision,
     )
 
+    from hip_cargo.utils.runner import preflight  # noqa: E402
+
+    # Check the extras this run needs and remote must_exist URIs before any work.
+    preflight(choices_demo, params)
     from fixture_pkg.core.choices_demo import choices_demo as choices_demo_core  # noqa: E402
 
-    from hip_cargo.utils.runner import preflight_remote_must_exist  # noqa: E402
-
-    # Pre-flight must_exist for remote URIs before dispatching.
-    preflight_remote_must_exist(choices_demo, params)
     choices_demo_core(**params)
