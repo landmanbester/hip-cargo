@@ -17,6 +17,7 @@ PY_TEMPLATES = {
     "onboard_core.py": "src/{pkg}/core/onboard.py",
     "test_roundtrip.py": "tests/test_roundtrip.py",
     "test_precommit.py": "tests/test_precommit.py",
+    "test_extras.py": "tests/test_extras.py",
 }
 
 
@@ -96,6 +97,7 @@ def test_init_produces_clean_project():
             "tests/test_install.py",
             "tests/test_roundtrip.py",
             "tests/test_precommit.py",
+            "tests/test_extras.py",
         ]
         for filepath in expected_files:
             assert (project_dir / filepath).exists(), f"Missing scaffold file: {filepath}"

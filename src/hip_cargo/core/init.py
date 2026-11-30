@@ -165,6 +165,7 @@ def init(
     _write_file(project_dir / "tests" / "__init__.py", "")
     _write_template("test_roundtrip.py", project_dir / "tests" / "test_roundtrip.py", subs)
     _write_template("test_precommit.py", project_dir / "tests" / "test_precommit.py", subs)
+    _write_template("test_extras.py", project_dir / "tests" / "test_extras.py", subs)
     _write_file(
         project_dir / "tests" / "test_install.py",
         f"def test_import():\n"
