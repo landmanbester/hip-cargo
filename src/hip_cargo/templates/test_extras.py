@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from packaging.markers import default_environment
 from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 tomllib = pytest.importorskip("tomllib")
 
@@ -39,6 +40,9 @@ def test_no_extra_installs_anything_on_python_310(
 ) -> None:
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
     extras = pyproject["project"].get("optional-dependencies", {})
+    # A line such as "<pkg>[full]" installs only what the extras it names
+    # install, and those lines are checked themselves.
+    project = canonicalize_name(pyproject["project"]["name"])
     env = {
         **default_environment(),
         "python_version": "3.10",
@@ -53,6 +57,7 @@ def test_no_extra_installs_anything_on_python_310(
         for name, reqs in extras.items()
         if name not in LIGHTWEIGHT_EXTRAS
         for req in reqs
+        if canonicalize_name(Requirement(req).name) != project
         if (marker := Requirement(req).marker) is None or marker.evaluate(env)
     ]
     assert not leaks, (
