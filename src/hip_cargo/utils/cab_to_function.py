@@ -526,6 +526,13 @@ def _local_name(name: str, func_name: str) -> str:
     return f"{name}_" if name == func_name else name
 
 
+def _import_helper(module: str, name: str, func_name: str) -> str:
+    """Import a hip-cargo helper, aliased if its name is the wrapper's own."""
+    local = _local_name(name, func_name)
+    alias = f" as {local}" if local != name else ""
+    return f"from {module} import {name}{alias}  # noqa: E402"
+
+
 def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outputs: dict[str, Any]) -> list[str]:
     """
     Generate the function body: build the parameters once, then dispatch.
@@ -573,6 +580,9 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
     image_var = _local_name("image", func_name)
     exc_var = _local_name("exc", func_name)
     typer_var = _local_name("typer", func_name)
+    preflight_var = _local_name("preflight", func_name)
+    image_fn = _local_name("get_container_image", func_name)
+    run_fn = _local_name("run_in_container", func_name)
 
     param_names = [name.replace("-", "_") for name in [*inputs, *outputs]]
     lines = []
@@ -589,10 +599,10 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
     # imports. It runs first, so a missing extra is reported by name.
     def dispatch_imports(indent: str) -> list[str]:
         return [
-            f"{indent}from hip_cargo.utils.runner import preflight  # noqa: E402",
+            f"{indent}{_import_helper('hip_cargo.utils.runner', 'preflight', func_name)}",
             "",
             f"{indent}# Check the extras this run needs and remote must_exist URIs before any work.",
-            f"{indent}preflight({func_name}, {params_var})",
+            f"{indent}{preflight_var}({func_name}, {params_var})",
             f"{indent}from {import_path} import {core_func_name} as {core_func_name}_core  # noqa: E402",
         ]
 
@@ -625,14 +635,14 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
     lines.append("            return")
     lines.append("")
     lines.append("    # Resolve container image from installed package metadata")
-    lines.append("    from hip_cargo.utils.config import get_container_image  # noqa: E402")
-    lines.append("    from hip_cargo.utils.runner import run_in_container  # noqa: E402")
+    lines.append(f"    {_import_helper('hip_cargo.utils.config', 'get_container_image', func_name)}")
+    lines.append(f"    {_import_helper('hip_cargo.utils.runner', 'run_in_container', func_name)}")
     lines.append("")
-    lines.append(f'    {image_var} = get_container_image("{dist_name}")')
+    lines.append(f'    {image_var} = {image_fn}("{dist_name}")')
     lines.append(f"    if {image_var} is None:")
     lines.append(f'        raise RuntimeError("No Container URL in {dist_name} metadata.")')
     lines.append("")
-    lines.append("    run_in_container(")
+    lines.append(f"    {run_fn}(")
     lines.append(f"        {func_name},")
     lines.append(f"        {params_var},")
     lines.append(f"        image={image_var},")

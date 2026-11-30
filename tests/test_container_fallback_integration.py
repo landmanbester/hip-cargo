@@ -534,6 +534,8 @@ class TestFallbackScope:
         "params",
         "image",
         "exc",
+        "preflight",
+        "run_in_container",
         pytest.param(
             "typer",
             marks=pytest.mark.skipif(
@@ -561,8 +563,13 @@ def test_a_command_named_like_a_wrapper_local_still_dispatches(command: str, tmp
     func = _load_generated(cab_file, tmp_path)
 
     core = MagicMock()
-    with patch.dict("sys.modules", _core_module(core, name=command)):
+    mock_preflight = MagicMock()
+    with (
+        patch.dict("sys.modules", _core_module(core, name=command)),
+        patch("hip_cargo.utils.runner.preflight", mock_preflight),
+    ):
         func(x=3, backend="auto", always_pull_images=False)
+    mock_preflight.assert_called_once_with(func, {"x": 3})
     core.assert_called_once_with(x=3)
 
     mock_run = MagicMock()
