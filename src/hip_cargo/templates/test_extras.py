@@ -26,21 +26,24 @@ LIGHTWEIGHT_EXTRAS: set[str] = set()
 
 # A marker may also name a platform, so check each one an install can land on.
 PLATFORMS = [
-    ("linux", "Linux", "x86_64"),
-    ("linux", "Linux", "aarch64"),
-    ("darwin", "Darwin", "arm64"),
-    ("win32", "Windows", "AMD64"),
+    ("posix", "linux", "Linux", "x86_64"),
+    ("posix", "linux", "Linux", "aarch64"),
+    ("posix", "darwin", "Darwin", "arm64"),
+    ("nt", "win32", "Windows", "AMD64"),
 ]
 
 
-@pytest.mark.parametrize(("sys_platform", "platform_system", "machine"), PLATFORMS)
-def test_no_extra_installs_anything_on_python_310(sys_platform: str, platform_system: str, machine: str) -> None:
+@pytest.mark.parametrize(("os_name", "sys_platform", "platform_system", "machine"), PLATFORMS)
+def test_no_extra_installs_anything_on_python_310(
+    os_name: str, sys_platform: str, platform_system: str, machine: str
+) -> None:
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
     extras = pyproject["project"].get("optional-dependencies", {})
     env = {
         **default_environment(),
         "python_version": "3.10",
         "python_full_version": "3.10.0",
+        "os_name": os_name,
         "sys_platform": sys_platform,
         "platform_system": platform_system,
         "platform_machine": machine,
