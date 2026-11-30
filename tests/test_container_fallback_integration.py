@@ -6,6 +6,7 @@ compiles and the fallback pattern works correctly when dependencies are missing.
 
 import sys
 import tempfile
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -535,6 +536,7 @@ class TestFallbackScope:
         "image",
         "exc",
         "preflight",
+        "get_container_image",
         "run_in_container",
         pytest.param(
             "typer",
@@ -560,7 +562,10 @@ def test_a_command_named_like_a_wrapper_local_still_dispatches(command: str, tmp
     }
     cab_file = tmp_path / f"{command}.yml"
     cab_file.write_text(yaml.safe_dump(cab, sort_keys=False))
-    func = _load_generated(cab_file, tmp_path)
+    # Ruff must accept the module: on failure the generator warns and keeps unformatted code.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        func = _load_generated(cab_file, tmp_path)
 
     core = MagicMock()
     mock_preflight = MagicMock()

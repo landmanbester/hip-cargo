@@ -174,8 +174,9 @@ def generate_function(cab_file: Path, output_file: Path, config_file: Path | Non
     # --fix` removes it again. It is still load-bearing: ruff wraps the import before
     # dropping the name, so whether the final import is exploded depends on this
     # name's length. Committed downstream CLIs encode that layout; removing this
-    # line breaks their round-trip.
-    if cab_def.get("image"):
+    # line breaks their round-trip. A command of that name skips it: ruff cannot fix
+    # the redefinition, so it would refuse the module.
+    if cab_def.get("image") and func_name != "get_container_image":
         hip_cargo_imports.append("get_container_image")
     if custom_types:
         # File/Directory/MS/URI are UPath-backed NewTypes owned by hip-cargo (#114).
