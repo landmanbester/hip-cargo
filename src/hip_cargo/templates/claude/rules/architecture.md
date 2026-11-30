@@ -116,9 +116,11 @@ def my_command(...):
 
 Only the pre-flight and the imports sit inside the `try`. The pre-flight reads
 package metadata, imports nothing heavy, and raises `ImportError` when a
-requirement of the `full` extra is missing or at a version `pyproject.toml`
-excludes. It does the same for the extra of any parameter this run sets away
-from its default that declares one (below), then checks remote URIs. The core call runs in
+requirement of the `full` extra is missing, or when none of its requirements
+applies here (Python 3.10, where every line is marked 3.11+). An installed
+version that `pyproject.toml` excludes only warns. It does the same for the
+extra of any parameter this run sets away from its default that declares one
+(below), then checks remote URIs. The core call runs in
 `else:`, so an `ImportError` raised *during* a run propagates with its real
 traceback instead of re-running the command in a container. A failed import
 whose module lies in `<PACKAGE_NAME>` itself (a renamed symbol, a deleted module)

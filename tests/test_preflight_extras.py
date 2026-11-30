@@ -16,7 +16,7 @@ from upath import UPath
 
 from hip_cargo import ListInt, StimelaMeta, parse_list_int, parse_upath
 from hip_cargo.core.generate_function import generate_function
-from hip_cargo.utils.extras import missing_requirements, require_extras
+from hip_cargo.utils.extras import ExtraStatus, check_extra, require_extras
 from hip_cargo.utils.runner import preflight
 
 FULL = 'extra == "full"'
@@ -46,6 +46,9 @@ def as_wrapper(func: Any, package: str = "hcx_demo") -> Any:
     return func
 
 
+NEVER = 'python_version < "3"'
+
+
 def test_a_fully_installed_extra_passes(site: Path) -> None:
     install(site, "hcx-present", "1.2")
     install(
@@ -59,23 +62,64 @@ def test_a_fully_installed_extra_passes(site: Path) -> None:
         ],
         extras=["full"],
     )
-    assert missing_requirements("hcx-demo", "full") == []
+    assert check_extra("hcx-demo", "full") == ExtraStatus(installed_any=True)
     require_extras("hcx-demo", ["full"])
 
 
-def test_a_missing_requirement_raises_import_error_naming_it(site: Path) -> None:
-    install(site, "hcx-demo", requires=[f"hcx-absent>=2; {FULL}"], extras=["full"])
-    with pytest.raises(ImportError, match=r"hcx-demo\[full\] is not fully installed \(missing hcx-absent>=2\)") as err:
+def test_an_extra_with_nothing_installed_says_so_briefly(site: Path) -> None:
+    """The lightweight install's normal path, so one short line."""
+    install(site, "hcx-demo", requires=[f"hcx-absent-{i}>=2; {FULL}" for i in range(28)], extras=["full"])
+    with pytest.raises(ImportError) as err:
         require_extras("hcx-demo", ["full"])
+    assert str(err.value) == "hcx-demo[full] is not installed; install it with: pip install 'hcx-demo[full]'"
     # A missing dependency, not a bug in the package: the wrapper falls back on it.
-    assert err.value.name == "hcx-absent"
-    assert "pip install 'hcx-demo[full]'" in str(err.value)
+    assert err.value.name == "hcx-absent-0"
 
 
-def test_a_version_the_specifier_excludes_counts_as_missing(site: Path) -> None:
+def test_a_partly_installed_extra_names_a_few_missing_requirements(site: Path) -> None:
+    install(site, "hcx-present")
+    install(
+        site,
+        "hcx-demo",
+        requires=[f"hcx-present; {FULL}", *(f"hcx-absent-{i}>=2; {FULL}" for i in range(5))],
+        extras=["full"],
+    )
+    message = (
+        r"hcx-demo\[full\] is not fully installed \(missing hcx-absent-0>=2, hcx-absent-1>=2, hcx-absent-2>=2 "
+        r"and 2 more\); install it with: pip install 'hcx-demo\[full\]'"
+    )
+    with pytest.raises(ImportError, match=message) as err:
+        require_extras("hcx-demo", ["full"])
+    assert err.value.name == "hcx-absent-0"
+
+
+def test_a_version_the_specifier_excludes_only_warns(site: Path) -> None:
     install(site, "hcx-old", "0.5")
     install(site, "hcx-demo", requires=[f"hcx-old>=1.0; {FULL}"], extras=["full"])
-    assert missing_requirements("hcx-demo", "full") == ["hcx-old>=1.0 (found 0.5)"]
+    with pytest.warns(UserWarning, match=r"versions its requirements exclude: hcx-old>=1.0 \(found 0.5\)"):
+        require_extras("hcx-demo", ["full"])
+
+
+def test_an_extra_with_no_requirement_for_this_environment_is_unsupported(site: Path) -> None:
+    """#142 marks every line 3.11+, so on 3.10 none applies: that is no install, not a complete one."""
+    install(site, "hcx-demo", requires=[f"hcx-numpy; {NEVER} and {FULL}"], extras=["full"])
+    assert not check_extra("hcx-demo", "full").supported
+    with pytest.raises(ImportError, match=r"hcx-demo\[full\] does not support this environment \(Python ") as err:
+        require_extras("hcx-demo", ["full"])
+    # No name: the package's own distribution name may equal its import name, which the wrapper re-raises.
+    assert err.value.name is None
+
+
+def test_a_followed_extra_with_no_requirement_here_is_fine(site: Path) -> None:
+    """Only the extra being checked must apply; one it names may be for another platform."""
+    install(site, "hcx-present")
+    install(
+        site,
+        "hcx-demo",
+        requires=[f"hcx-present; {FULL}", f"hcx-demo[gpu]; {FULL}", f'hcx-cupy; {NEVER} and extra == "gpu"'],
+        extras=["full", "gpu"],
+    )
+    require_extras("hcx-demo", ["full"])
 
 
 def test_extras_named_by_a_requirement_are_followed(site: Path) -> None:
@@ -87,7 +131,7 @@ def test_extras_named_by_a_requirement_are_followed(site: Path) -> None:
         requires=[f"hcx-demo[casacore]; {FULL}", f"hcx-other[x]; {FULL}", 'hcx-casa; extra == "casacore"'],
         extras=["full", "casacore"],
     )
-    assert missing_requirements("hcx-demo", "full") == ["hcx-casa", "hcx-deep"]
+    assert [name for name, _ in check_extra("hcx-demo", "full").missing] == ["hcx-casa", "hcx-deep"]
 
 
 def test_a_package_without_a_full_extra_has_nothing_to_check(site: Path) -> None:
@@ -218,9 +262,28 @@ class TestGeneratedWrapper:
             wrapper(phase_dir="12h00m,-30d", backend="auto", always_pull_images=False)
         core.assert_not_called()
         mock_run.assert_called_once()
-        assert "hcx-demo[casacore] is not fully installed" in capsys.readouterr().err
+        assert "hcx-demo[casacore] is not installed" in capsys.readouterr().err
 
     def test_native_names_the_missing_extra(self, wrapper: Any, core: MagicMock) -> None:
         with pytest.raises(ImportError, match=r"pip install 'hcx-demo\[casacore\]'"):
             wrapper(phase_dir="12h00m,-30d", backend="native", always_pull_images=False)
+        core.assert_not_called()
+
+    def test_an_unsupported_environment_falls_back_under_auto_and_stops_under_native(
+        self, site: Path, wrapper: Any, core: MagicMock, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Python 3.10 with a #142-style ``full``: no line applies, so the container is the route."""
+        metadata_file = site / "hcx_demo-1.0.dist-info" / "METADATA"
+        metadata_file.write_text(metadata_file.read_text() + f"Requires-Dist: hcx-numpy; {NEVER} and {FULL}\n")
+        mock_run = MagicMock()
+        with (
+            patch("hip_cargo.utils.config.get_container_image", MagicMock(return_value="img:latest")),
+            patch("hip_cargo.utils.runner.run_in_container", mock_run),
+        ):
+            wrapper(phase_dir=None, backend="auto", always_pull_images=False)
+        mock_run.assert_called_once()
+        assert "hcx-demo[full] does not support this environment" in capsys.readouterr().err
+
+        with pytest.raises(ImportError, match="does not support this environment"):
+            wrapper(phase_dir=None, backend="native", always_pull_images=False)
         core.assert_not_called()
