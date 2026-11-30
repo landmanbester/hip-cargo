@@ -20,6 +20,8 @@ Read this when editing `src/<PACKAGE_NAME>/**` files.
 │       └── onboard.yml
 ├── tests/
 │   ├── test_install.py
+│   ├── test_extras.py         # No extra installs anything on Python 3.10
+│   ├── test_precommit.py      # The ruff hook matches the locked ruff
 │   └── test_roundtrip.py      # Guards the CLI → cab → CLI round-trip
 ├── Dockerfile                 # Builds the image referenced by _container_image.py
 ├── pyproject.toml
@@ -79,11 +81,16 @@ native execution and the full test suite) needs 3.11+. CI pins this with the
   lightweight install remains lightweight.
 - Import it **only from inside `core/`**. Never import it from `cli/` at module
   scope.
-- If it has no release for Python 3.10, mark it
-  `"<dep>>=X.Y; python_version >= '3.11'"`. uv resolves one lock for every
-  Python `requires-python` allows (`>=3.10`), so an unmarked 3.11-only
-  dependency fails `uv lock` with "only supports >=3.11". Do **not** raise
-  `requires-python` instead: that would drop the lightweight install on 3.10.
+- Mark it `"<dep>>=X.Y; python_version >= '3.11'"`, joined with `and` to any
+  marker it already has (`"tbb>=2021.13; python_version >= '3.11' and
+  platform_machine == 'x86_64'"`). Every requirement of every extra needs this,
+  not only those without a 3.10 release: packaging has no per-extra
+  `requires-python`, so one unmarked line gives a 3.10 `[full]` install part of
+  the stack, and commands then run natively and fail part-way instead of
+  falling back to the container. `tests/test_extras.py` fails on an unmarked
+  line; list an extra that core/ does not need (e.g. an fsspec backend) in its
+  `LIGHTWEIGHT_EXTRAS`. Do **not** raise `requires-python` instead: that would
+  drop the lightweight install on 3.10.
 
 ## 3. Container Fallback & Backends
 

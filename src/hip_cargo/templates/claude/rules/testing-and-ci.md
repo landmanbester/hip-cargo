@@ -89,7 +89,9 @@ raise the cap to the next minor in the same change.
 
 - **CI matrix is bracketed:** the full test suite runs on the oldest and newest
   Python the full install supports, on x86 (`Tests (3.11)`, `Tests (3.14)`),
-  plus one arm64 job at the newest (`Tests (3.14, arm64)`).
+  plus one arm64 job at the newest (`Tests (3.14, arm64)`). The x86 jobs
+  install every extra; the arm64 job installs only `full`, as the image does,
+  since another extra may have no aarch64 release (python-casacore has none).
 - **Python 3.10 is lightweight-only:** `Lightweight install (3.10)` installs the
   package without extras and runs `<CLI_COMMAND> --help`, which imports every
   `cli/` module. Its Python must equal the `requires-python` floor. Commands
