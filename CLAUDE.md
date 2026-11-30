@@ -27,7 +27,8 @@ against.
 ## Core Dependencies
 
 * Minimize external dependencies.
-* Current allowed dependencies: `typer`, `pyyaml`, `libcst`, `ruff`, `fsspec`, `universal-pathlib`.
+* Current allowed dependencies: `typer`, `pyyaml`, `libcst`, `ruff`, `fsspec`, `universal-pathlib`, `packaging`.
+* **Note on packaging:** the wrapper's extras pre-flight evaluates requirement markers and specifiers from package metadata with it.
 * **Note on Ruff:** `ruff` is a core dependency (not just dev) because `generate-function` runs `ruff format` and `ruff check --fix` on generated code.
 
 ## Container Image Tag
@@ -88,6 +89,7 @@ hip-cargo/
 │       ├── cab_to_function.py   # Generate function from cab YAML
 │       ├── config.py            # Container image URL + GPU/RUN_ARGS readers from _container_image.py
 │       ├── decorators.py        # @stimela_cab, @stimela_output
+│       ├── extras.py            # Extras pre-flight: is pkg[extra] installed? (metadata only)
 │       ├── introspector.py      # Extract metadata from functions
 │       ├── metadata.py          # StimelaMeta
 │       ├── runner.py            # Container fallback execution

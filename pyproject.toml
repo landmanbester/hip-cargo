@@ -29,6 +29,7 @@ dependencies = [
     "ruff>=0.13.2",
     "fsspec>=2024.10.0",
     "universal-pathlib>=0.2.5",
+    "packaging>=24.0",
 ]
 
 [project.optional-dependencies]

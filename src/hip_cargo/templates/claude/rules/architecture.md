@@ -96,9 +96,9 @@ def my_command(...):
     params = dict(...)  # every parameter, built once
     if backend == "native" or backend == "auto":
         try:
-            from hip_cargo.utils.runner import preflight_remote_must_exist
+            from hip_cargo.utils.runner import preflight
+            preflight(my_command, params)  # extras this run needs, remote URIs
             from <PACKAGE_NAME>.core.my_command import my_command as my_command_core
-            preflight_remote_must_exist(my_command, params)
         except ImportError as exc:
             # A failed import from this package is a bug, not a missing install.
             if backend == "native" or (exc.name or "").split(".")[0] == "<PACKAGE_NAME>":
@@ -114,7 +114,11 @@ def my_command(...):
     run_in_container(my_command, params, image=image, backend=backend, ...)
 ```
 
-Only the imports and the pre-flight sit inside the `try`. The core call runs in
+Only the pre-flight and the imports sit inside the `try`. The pre-flight reads
+package metadata, imports nothing heavy, and raises `ImportError` when a
+requirement of the `full` extra is missing or at a version `pyproject.toml`
+excludes. It does the same for the extra of any parameter this run sets away
+from its default that declares one (below), then checks remote URIs. The core call runs in
 `else:`, so an `ImportError` raised *during* a run propagates with its real
 traceback instead of re-running the command in a container. A failed import
 whose module lies in `<PACKAGE_NAME>` itself (a renamed symbol, a deleted module)
@@ -123,10 +127,16 @@ is re-raised too: it is a bug, not a missing install. Any other caught
 container run (a dependency that is installed but unusable) can be diagnosed.
 Consequences:
 
-- **Put heavy imports at module scope in `core/<name>.py`.** A missing `[full]`
-  install is only detected when importing `core/` fails. An import deferred into
-  the core function body fails mid-run and is reported, not routed to the
-  container.
+- **Every dependency `core/` imports, eagerly or lazily, belongs in `full`**
+  (or in an extra a parameter declares). The pre-flight decides from that
+  list, so a deferred import of a `full` dependency is safe; a dependency
+  missing from the list is only caught if `core/` imports it at module scope.
+- **Declare an extra that only some options need** on those parameters, e.g.
+  `StimelaMeta(metadata={"requires_extra": "casacore"})` on `phase_dir`. The
+  pre-flight checks that extra only when the parameter differs from its
+  default, so runs without the option stay native. The key rides in the cab's
+  `metadata` and round-trips; naming an extra `pyproject.toml` does not define
+  raises `ValueError`.
 - **Raise an environment check at import time.** An `ImportError` (or a
   subclass) that should send the command to the container, for example a
   check that two installed libraries are compatible, must be raised while
@@ -200,7 +210,7 @@ paths and remote URIs (`s3://...`, `gs://...`, `az://...`). When the path is
 remote:
 
 - `_resolve_mounts` skips it (nothing to bind-mount).
-- `preflight_remote_must_exist` imports the fsspec backend for every remote
+- The pre-flight imports the fsspec backend for every remote
   protocol in use, then checks existence for `must_exist` params.
 - `run_in_container` forwards the matching credentials (`AWS_*`, `~/.aws`,
   `GOOGLE_APPLICATION_CREDENTIALS`, `~/.config/gcloud`, `AZURE_*`, `~/.azure`).

@@ -62,10 +62,10 @@ def yaml_emission_demo(
         apostrophe_colon=apostrophe_colon,
     )
 
+    from hip_cargo.utils.runner import preflight  # noqa: E402
+
+    # Check the extras this run needs and remote must_exist URIs before any work.
+    preflight(yaml_emission_demo, params)
     from fixture_pkg.core.yaml_emission_demo import yaml_emission_demo as yaml_emission_demo_core  # noqa: E402
 
-    from hip_cargo.utils.runner import preflight_remote_must_exist  # noqa: E402
-
-    # Pre-flight must_exist for remote URIs before dispatching.
-    preflight_remote_must_exist(yaml_emission_demo, params)
     yaml_emission_demo_core(**params)

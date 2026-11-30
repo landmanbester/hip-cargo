@@ -531,13 +531,17 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
     Generate the function body: build the parameters once, then dispatch.
 
     The parameters are collected into a single ``params`` dict, which feeds the
-    remote pre-flight, the core call and (when the cab has an image) the container
+    pre-flight, the core call and (when the cab has an image) the container
     fallback. Binding it before anything else also means a later local cannot
     shadow a parameter, e.g. the resolved container ``image``.
 
-    When the cab has an image, only the imports and the remote pre-flight are
-    guarded by ``except ImportError``: those are how a missing ``[full]`` install
-    or fsspec backend shows up, and neither has side effects. The core call runs
+    When the cab has an image, only the pre-flight and the imports are guarded
+    by ``except ImportError``: those are how a missing install shows up, and
+    neither has side effects. The pre-flight (``hip_cargo.utils.runner.preflight``)
+    reads package metadata to check the ``[full]`` extra and any extra a parameter
+    set for this run declares with ``requires_extra``, then checks the fsspec
+    backend of each remote URI; importing ``core/`` catches the rest, including a
+    package's own module-level checks. The core call runs
     outside the ``try``, so an ``ImportError`` raised during the run propagates
     instead of silently re-running the command in a container. An ``ImportError``
     whose ``name`` lies in the command's own package (a renamed symbol, a deleted
@@ -580,15 +584,16 @@ def generate_function_body(cab_def: dict[str, Any], inputs: dict[str, Any], outp
         lines.append(f"    {params_var} = {{}}")
     lines.append("")
 
-    # The pre-flight calls .exists() on remote UPaths, which raises ImportError
-    # when the fsspec backend is missing, so it belongs with the guarded imports.
+    # The pre-flight raises ImportError when an extra this run needs, or the
+    # fsspec backend of a remote URI, is missing, so it belongs with the guarded
+    # imports. It runs first, so a missing extra is reported by name.
     def dispatch_imports(indent: str) -> list[str]:
         return [
-            f"{indent}from hip_cargo.utils.runner import preflight_remote_must_exist  # noqa: E402",
-            f"{indent}from {import_path} import {core_func_name} as {core_func_name}_core  # noqa: E402",
+            f"{indent}from hip_cargo.utils.runner import preflight  # noqa: E402",
             "",
-            f"{indent}# Pre-flight must_exist for remote URIs before dispatching.",
-            f"{indent}preflight_remote_must_exist({func_name}, {params_var})",
+            f"{indent}# Check the extras this run needs and remote must_exist URIs before any work.",
+            f"{indent}preflight({func_name}, {params_var})",
+            f"{indent}from {import_path} import {core_func_name} as {core_func_name}_core  # noqa: E402",
         ]
 
     if not has_image:

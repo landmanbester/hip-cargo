@@ -3,8 +3,8 @@ type: reference
 title: Container execution and image lifecycle
 description: The _container_image.py contract, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
-timestamp: 2026-11-19
-last_verified_commit: a608aac
+timestamp: 2026-11-30
+last_verified_commit: 91b921c
 ---
 
 # Container execution and image lifecycle
@@ -103,8 +103,15 @@ If that happens, restore `src/hip_cargo/cabs/` and commit with
 ## Container fallback
 
 Generated CLI wrappers bind every parameter into one `params` dict, then
-guard only the lazy core import and `preflight_remote_must_exist` with
-`try/except ImportError`. The core call, `<name>_core(**params)`, runs in the
+guard only `preflight(func, params)` and the lazy core import with
+`try/except ImportError`. The pre-flight (#132) reads package metadata
+(`utils/extras.py`) and raises `ImportError` when a requirement of the
+distribution's `full` extra is missing or at an excluded version. It does the
+same for the extra a parameter declares with
+`StimelaMeta(metadata={"requires_extra": ...})` when the run sets that
+parameter away from its default. Then it checks remote URIs. It imports
+nothing heavy, so a lazy import of a declared dependency inside `core/` is
+safe. The core call, `<name>_core(**params)`, runs in the
 `else:` branch: an `ImportError` raised *during* a run (an optional import
 inside `core/`, a worker process, a C extension loading a library) propagates
 with its traceback instead of silently re-running the command in a container,
@@ -116,17 +123,15 @@ no `name`, so both still fall back; the wrapper prints the caught exception
 to stderr first, so a dependency that is installed but unusable (numba
 refusing an unsupported NumPy raises a nameless `ImportError`) shows up.
 It re-imports `typer` locally only when a parameter or the command is named
-`typer`. A dependency imported lazily inside `core/` still crashes mid-run
-rather than falling back; deciding from the `full` extra's metadata instead
-is tracked in #132. On fallback
+`typer`. On fallback
 `run_in_container()` reconstructs `sys.argv` from the same `params` and re-runs
 the command in the package's container. Because `params` is bound first, the
 later `image = get_container_image(...)` cannot shadow a parameter called
 `image` (it did, for hip-cargo's own `generate-cabs`, before #120).
 
-Consequences for package authors: heavy imports belong at module scope in
-`core/<name>.py`, since only a failing import of `core/` signals a missing
-`[full]` install; an `ImportError` meant to request the container, such as a
+Consequences for package authors: every dependency `core/` imports belongs in
+`full` (or in an extra a parameter declares), since the pre-flight decides
+from that list; an `ImportError` meant to request the container, such as a
 check that installed libraries are compatible, must likewise be raised at
 `core/<name>` import time (one raised inside the core function propagates, as
 the wrapper cannot tell it from a failure after side effects); and core

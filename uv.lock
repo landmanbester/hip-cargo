@@ -1330,6 +1330,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fsspec" },
     { name = "libcst" },
+    { name = "packaging" },
     { name = "pyyaml" },
     { name = "ruff" },
     { name = "typer" },
@@ -1371,6 +1372,7 @@ requires-dist = [
     { name = "gcsfs", marker = "extra == 'gcs'", specifier = ">=2024.10.0" },
     { name = "hip-cargo", extras = ["s3", "gcs", "azure"], marker = "extra == 'all'" },
     { name = "libcst", specifier = "==1.8.6" },
+    { name = "packaging", specifier = ">=24.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.13.2" },
     { name = "s3fs", marker = "extra == 's3'", specifier = ">=2024.10.0" },

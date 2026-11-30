@@ -51,10 +51,10 @@ def tunable_demo(
         label=label,
     )
 
+    from hip_cargo.utils.runner import preflight  # noqa: E402
+
+    # Check the extras this run needs and remote must_exist URIs before any work.
+    preflight(tunable_demo, params)
     from fixture_pkg.core.tunable_demo import tunable_demo as tunable_demo_core  # noqa: E402
 
-    from hip_cargo.utils.runner import preflight_remote_must_exist  # noqa: E402
-
-    # Pre-flight must_exist for remote URIs before dispatching.
-    preflight_remote_must_exist(tunable_demo, params)
     tunable_demo_core(**params)
