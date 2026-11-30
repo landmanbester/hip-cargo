@@ -10,10 +10,11 @@ from typing import Annotated, Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+import typer
 import yaml
 from upath import UPath
 
-from hip_cargo import StimelaMeta
+from hip_cargo import ListInt, StimelaMeta, parse_list_int, parse_upath
 from hip_cargo.core.generate_function import generate_function
 from hip_cargo.utils.extras import missing_requirements, require_extras
 from hip_cargo.utils.runner import preflight
@@ -112,24 +113,45 @@ def casacore_missing(site: Path) -> None:
 
 def _imager(
     phase_dir: Annotated[str | None, StimelaMeta(metadata={"requires_extra": "casacore"})] = None,
-    model: Annotated[UPath, StimelaMeta(metadata={"requires_extra": "casacore"})] = "model.zarr",
+    # Spelled the way pathlib normalises away, as generated wrappers may declare it.
+    model: Annotated[
+        UPath, typer.Option(parser=parse_upath), StimelaMeta(metadata={"requires_extra": "casacore"})
+    ] = "./model.zarr/",
+    # No parser: Typer converts the default by the parameter's type.
+    beam: Annotated[Path, StimelaMeta(metadata={"requires_extra": "casacore"})] = "beam.fits/",
+    # The parser, not the type, turns this default into the value: list("1, 2") is not [1, 2].
+    bands: Annotated[
+        ListInt, typer.Option(parser=parse_list_int), StimelaMeta(metadata={"requires_extra": "casacore"})
+    ] = "1, 2",
     niter: int = 10,
 ) -> None:
     pass
 
 
+DEFAULTS = {
+    "phase_dir": None,
+    "model": parse_upath("./model.zarr/"),
+    "beam": Path("beam.fits/"),
+    "bands": [1, 2],
+    "niter": 10,
+}
+
+
 @pytest.mark.usefixtures("casacore_missing")
 def test_a_parameter_at_its_default_needs_no_extra() -> None:
-    # Typer parses a path parameter's string default, so it arrives as a UPath.
-    preflight(as_wrapper(_imager), {"phase_dir": None, "model": UPath("model.zarr"), "niter": 3})
+    # Typer parses a path parameter's string default, so it arrives normalised.
+    assert DEFAULTS["model"] == UPath("model.zarr")
+    preflight(as_wrapper(_imager), {**DEFAULTS, "niter": 3})
 
 
 @pytest.mark.usefixtures("casacore_missing")
-@pytest.mark.parametrize("params", [{"phase_dir": "12h00m,-30d"}, {"model": UPath("other.zarr")}])
+@pytest.mark.parametrize(
+    "params",
+    [{"phase_dir": "12h00m,-30d"}, {"model": UPath("other.zarr")}, {"beam": Path("other.fits")}, {"bands": [1, 3]}],
+)
 def test_a_parameter_set_away_from_its_default_needs_its_extra(params: dict[str, Any]) -> None:
-    params = {"phase_dir": None, "model": UPath("model.zarr"), "niter": 10, **params}
     with pytest.raises(ImportError, match=r"hcx-demo\[casacore\]"):
-        preflight(as_wrapper(_imager), params)
+        preflight(as_wrapper(_imager), {**DEFAULTS, **params})
 
 
 def _cab_with_requires_extra(tmp_path: Path) -> Path:

@@ -494,6 +494,7 @@ def preflight(func: typing.Callable, params: dict[str, typing.Any]) -> None:
 def _extras_for_params(func: typing.Callable, params: dict[str, typing.Any]) -> list[str]:
     """Extras declared by ``requires_extra`` on parameters this run sets away from their default."""
     signature = inspect.signature(func)
+    hints = _hints_with_extras(func)
     extras: list[str] = []
     for name, meta in _extract_stimela_meta_from_hints(func).items():
         declared = (meta.get("metadata") or {}).get("requires_extra")
@@ -501,23 +502,38 @@ def _extras_for_params(func: typing.Callable, params: dict[str, typing.Any]) -> 
             continue
         parameter = signature.parameters.get(name)
         default = parameter.default if parameter is not None else inspect.Parameter.empty
-        if _is_default(params[name], default):
+        if _is_default(params[name], default, _option_parser(hints.get(name))):
             continue
         extras.extend([declared] if isinstance(declared, str) else declared)
     return extras
 
 
-def _is_default(value: typing.Any, default: typing.Any) -> bool:
+def _option_parser(hint: typing.Any) -> typing.Callable | None:
+    """The ``parser=`` of the ``typer.Option``/``typer.Argument`` in an Annotated hint, if any."""
+    for info in getattr(hint, "__metadata__", ()):
+        parser = getattr(info, "parser", None)
+        if callable(parser):
+            return parser
+    return None
+
+
+def _is_default(value: typing.Any, default: typing.Any, parser: typing.Callable | None = None) -> bool:
     """Whether a parameter still has its default.
 
-    Typer runs a parser on a string default too, so a path parameter declared
-    ``= "out.zarr"`` arrives as ``UPath("out.zarr")``.
+    Typer converts a string default as it would a command-line value: with the
+    option's parser, else by the parameter's type. So a path declared
+    ``= "./out.zarr/"`` arrives as ``UPath("out.zarr")``.
     """
     if default is inspect.Parameter.empty:
         return False
     if value == default:
         return True
-    return isinstance(default, str) and value is not None and str(value) == default
+    if not isinstance(default, str) or value is None:
+        return False
+    try:
+        return (parser or type(value))(default) == value
+    except (TypeError, ValueError):
+        return False
 
 
 def preflight_remote_must_exist(func: typing.Callable, params: dict[str, typing.Any]) -> None:

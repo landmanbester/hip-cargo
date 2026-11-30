@@ -3,17 +3,19 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-11-30
-last_verified_commit: 91b921c
+last_verified_commit: d9f14db
 ---
 
 # Wiki changelog
 
-## 2026-11-30 — `container-execution.md`: extras pre-flight (verified at `91b921c`)
+## 2026-11-30 — `container-execution.md`: extras pre-flight (verified at `d9f14db`)
 
 - The wrapper's guard now calls `preflight(func, params)` before the core
   import. It checks the `full` extra, and any extra a parameter declares with
   `requires_extra`, from package metadata (#132). A lazy import of a declared
   dependency no longer crashes mid-run instead of falling back.
+- A string default is converted as Typer converts it before the
+  comparison, so `"./model.zarr/"` still counts as the default.
 
 ## 2026-11-19 — `container-execution.md`: import-time fallback checks (verified at `a608aac`)
 

@@ -4,7 +4,7 @@ title: Container execution and image lifecycle
 description: The _container_image.py contract, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
 timestamp: 2026-11-30
-last_verified_commit: 91b921c
+last_verified_commit: d9f14db
 ---
 
 # Container execution and image lifecycle
@@ -109,7 +109,9 @@ guard only `preflight(func, params)` and the lazy core import with
 distribution's `full` extra is missing or at an excluded version. It does the
 same for the extra a parameter declares with
 `StimelaMeta(metadata={"requires_extra": ...})` when the run sets that
-parameter away from its default. Then it checks remote URIs. It imports
+parameter away from its default; a string default is first converted the way
+Typer converts it (the option's `parser=`, else the parameter's type), so
+`"./model.zarr/"` still counts as the default. Then it checks remote URIs. It imports
 nothing heavy, so a lazy import of a declared dependency inside `core/` is
 safe. The core call, `<name>_core(**params)`, runs in the
 `else:` branch: an `ImportError` raised *during* a run (an optional import
