@@ -94,7 +94,7 @@ def test_precommit_revs_match():
 @pytest.mark.parametrize(
     "config", [TEMPLATES / "pre-commit-config.yaml", ROOT / ".pre-commit-config.yaml"], ids=["template", "own"]
 )
-def test_precommit_ruff_is_the_locked_ruff(config: Path):
+def test_precommit_ruff_is_the_locked_ruff(config: Path) -> None:
     """The ruff hooks run `uv run --no-sync ruff`, so they format exactly like CI and generate-function.
 
     A pinned `astral-sh/ruff-pre-commit` rev drifts from uv.lock whenever ruff moves
