@@ -3,12 +3,12 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-01
-last_verified_commit: 094cf83
+last_verified_commit: ddf7f39
 ---
 
 # Wiki changelog
 
-## 2026-12-01 — `container-execution.md`: Dependabot security-only (verified at `094cf83`)
+## 2026-12-01 — `container-execution.md`: Dependabot security-only (verified at `ddf7f39`)
 
 - Every Dependabot ecosystem (hip-cargo and the template) has
   `open-pull-requests-limit: 0`, so the uv stage in both Dockerfiles is bumped
