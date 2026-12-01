@@ -2,11 +2,17 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-30
-last_verified_commit: 66d7a56
+timestamp: 2026-12-01
+last_verified_commit: ba932a5
 ---
 
 # Wiki changelog
+
+## 2026-12-01 — `container-execution.md`: Dependabot bumps both Dockerfiles (verified at `ba932a5`)
+
+- hip-cargo's `docker` Dependabot entry lists the root and the template
+  directory with `group-by: dependency-name`, so a uv bump updates both
+  Dockerfiles in one PR instead of failing the drift test (#147).
 
 ## 2026-11-30 — `container-execution.md`: extras pre-flight (verified at `66d7a56`)
 
