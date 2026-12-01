@@ -3,10 +3,17 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-01
-last_verified_commit: ddf7f39
+last_verified_commit: 7941369
 ---
 
 # Wiki changelog
+
+## 2026-12-01 — `container-execution.md`: changelog issue references (verified at `7941369`)
+
+- `cliff.toml` (hip-cargo and the template) no longer strips every trailing
+  `(#N)` with a preprocessor; the body template drops it only when it is the
+  commit's own PR, so merge-commit repos and offline runs keep issue
+  references (#146).
 
 ## 2026-12-01 — `container-execution.md`: Dependabot security-only (verified at `ddf7f39`)
 
