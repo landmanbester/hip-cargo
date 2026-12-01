@@ -21,7 +21,6 @@ Read this when editing `src/<PACKAGE_NAME>/**` files.
 ├── tests/
 │   ├── test_install.py
 │   ├── test_extras.py         # No extra installs anything on Python 3.10
-│   ├── test_precommit.py      # The ruff hook matches the locked ruff
 │   └── test_roundtrip.py      # Guards the CLI → cab → CLI round-trip
 ├── Dockerfile                 # Builds the image referenced by _container_image.py
 ├── pyproject.toml

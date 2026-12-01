@@ -70,19 +70,22 @@ This is non-negotiable — the pre-commit hook and CI both enforce it, and
 generated code is formatted with the same configuration, so divergence breaks
 the round-trip.
 
-**Keep the pre-commit ruff equal to the locked ruff.** The hook runs its own
-ruff, pinned by `rev:` under `astral-sh/ruff-pre-commit` in
-`.pre-commit-config.yaml`; CI and `generate-function` use the ruff in `uv.lock`.
-When ruff moves in `uv.lock` (an upgrade or a Dependabot PR), set the hook's
-`rev` to `v<that version>` in the same change and run
-`pre-commit run --all-files`. `tests/test_precommit.py` fails until you do.
-`hip-cargo init` pins them equal at creation.
+**The pre-commit ruff is the locked ruff.** The ruff hooks in
+`.pre-commit-config.yaml` are `local` hooks running `uv run --no-sync ruff`, so
+they use the same ruff as CI and `generate-function`. Never switch them to
+`astral-sh/ruff-pre-commit`: its pinned `rev` drifts from `uv.lock` every time
+ruff moves, and the hook and CI then format differently.
+
+**Dependabot opens security updates only.** Every ecosystem in
+`.github/dependabot.yml` has `open-pull-requests-limit: 0`; version bumps are
+done by hand. Do not express this with `allow:`, which filters security updates
+too.
 
 **Keep the image's uv current.** The `Dockerfile` takes uv from a named stage
-(`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`) so Dependabot's monthly `docker`
-updates can bump it; never turn it back into `COPY --from=<image>`, which
-Dependabot cannot see. The image's uv must not lag the uv that writes
-`uv.lock`. When a bump moves uv past the `uv_build` cap in `[build-system]`,
+(`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`); never turn it back into
+`COPY --from=<image>`, which Dependabot cannot see. Bump it by hand: the
+image's uv must not lag the uv that writes `uv.lock`, since the build's
+`--locked` re-checks the lock with it. When a bump moves uv past the `uv_build` cap in `[build-system]`,
 raise the cap to the next minor in the same change.
 
 ## 4. CI

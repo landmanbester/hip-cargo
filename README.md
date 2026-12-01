@@ -662,6 +662,9 @@ To update hook versions to the latest:
 uv run pre-commit autoupdate
 ```
 
+The ruff hooks are `local` hooks that run `uv run --no-sync ruff`, so they
+always use the ruff in `uv.lock`; `autoupdate` leaves them alone.
+
 ### Manual Code Quality Checks
 
 If you prefer to run checks manually without pre-commit:

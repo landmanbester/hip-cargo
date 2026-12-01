@@ -1,6 +1,7 @@
 version: 2
 
-# Policy: upgrade Python packages only when it is actually necessary.
+# Policy: Dependabot opens a PR only for a security advisory. Every ecosystem
+# has `open-pull-requests-limit: 0`, and version bumps are done by hand.
 #
 # `open-pull-requests-limit: 0` disables *version* updates for an ecosystem.
 # Security updates are unaffected by it — they come from the repository's
@@ -41,15 +42,14 @@ updates:
         applies-to: version-updates
         update-types: ["major"]
 
-  # GitHub Actions. Kept on (monthly) version updates rather than a limit of 0:
-  # actions rarely carry advisories, so 0 would freeze them permanently, and
-  # GitHub retires action major versions on its own schedule — a stale pin
-  # eventually breaks CI with no warning PR.
+  # GitHub Actions. Pins only move by hand: GitHub retires old action majors
+  # (and their Node runtimes) on its own schedule, announced as deprecation
+  # warnings in the workflow logs, so bump them when those appear.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 1
+      interval: "monthly" # unused while the limit is 0
+    open-pull-requests-limit: 0
     commit-message:
       prefix: "ci"
     groups:
@@ -62,15 +62,15 @@ updates:
         patterns:
           - "*"
 
-  # Docker base images: the uv build stage and python. Monthly, like actions:
-  # these are build tools, so a limit of 0 would freeze them, and an old uv can
-  # misread a uv.lock written by a newer one. Python's minor version is the
+  # Docker base images: the uv build stage and python. Bump the uv stage by hand
+  # when the uv that writes uv.lock moves past it: the image build's `--locked`
+  # re-checks the lock with the image's uv. Python's minor version is the
   # image's runtime and is chosen by hand; the -slim tag already floats patches.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 1
+      interval: "monthly" # unused while the limit is 0
+    open-pull-requests-limit: 0
     commit-message:
       prefix: "deps"
     ignore:

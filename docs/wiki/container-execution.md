@@ -80,13 +80,14 @@ URL (`.../archive/<sha>.tar.gz`) needs no git.
 
 uv enters the image from a named stage (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS
 uv`, then `COPY --from=uv`), not `COPY --from=<image>`: Dependabot's Docker
-parser reads only `FROM` lines. The `docker` entry in `dependabot.yml` bumps it
-monthly. It must not lag the uv that writes `uv.lock`, because the build's
-`--locked` re-checks the lock with the image's uv. The same entry ignores minor
-and major updates to `python`: the image's Python minor is chosen by hand, and
-the `-slim` tag already floats patch releases. `uv_build` in `[build-system]`
-is capped at the next uv minor (hip-cargo's and the template's move together),
-so bump the cap when Dependabot moves uv past it; a newer uv still builds,
+parser reads only `FROM` lines. Dependabot opens security updates only
+(`open-pull-requests-limit: 0` for every ecosystem), so the stage is bumped by
+hand, in hip-cargo's and the template's Dockerfile together (a drift test
+checks they match). It must not lag the uv that writes `uv.lock`, because the
+build's `--locked` re-checks the lock with the image's uv. The image's Python
+minor is chosen by hand, and the `-slim` tag already floats patch releases.
+`uv_build` in `[build-system]` is capped at the next uv minor (hip-cargo's and
+the template's move together), so bump the cap when uv moves past it; a newer uv still builds,
 with a warning, by fetching an in-range `uv_build`.
 
 The `hip-cargo init` templates (`templates/workflows/publish-container.yml`,
