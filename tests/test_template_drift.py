@@ -176,8 +176,8 @@ def test_dockerfile_installs_from_the_lock(dockerfile: Path) -> None:
 
 
 @pytest.mark.parametrize("dockerfile", [TEMPLATES / "Dockerfile", ROOT / "Dockerfile"], ids=["template", "own"])
-def test_dockerfile_uv_is_a_stage_dependabot_can_bump(dockerfile: Path) -> None:
-    """Dependabot reads only FROM lines, so uv must be a named stage, not `COPY --from=<image>`."""
+def test_dockerfile_uv_is_a_named_stage(dockerfile: Path) -> None:
+    """uv's version lives on one FROM line (the uv drift test reads it), not in `COPY --from=<image>`."""
     text = dockerfile.read_text()
     assert re.search(r"^FROM ghcr\.io/astral-sh/uv:\d+\.\d+\.\d+ AS uv$", text, re.MULTILINE)
     assert "COPY --from=uv " in text
@@ -185,9 +185,12 @@ def test_dockerfile_uv_is_a_stage_dependabot_can_bump(dockerfile: Path) -> None:
 
 
 def test_dependabot_opens_security_updates_only() -> None:
-    """A limit of 0 stops version-update PRs; security updates ignore it."""
+    """A limit of 0 stops version-update PRs; security updates ignore it.
+
+    Docker has no Dependabot security updates, so it has no entry.
+    """
     updates = yaml.safe_load((TEMPLATES / "dependabot.yml").read_text())["updates"]
-    assert {u["package-ecosystem"] for u in updates} == {"uv", "github-actions", "docker"}
+    assert {u["package-ecosystem"] for u in updates} == {"uv", "github-actions"}
     for update in updates:
         assert update["open-pull-requests-limit"] == 0, update["package-ecosystem"]
         # `allow` would filter security updates too.

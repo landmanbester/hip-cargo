@@ -79,9 +79,10 @@ extra also lists, since uv keeps one source per package (meerkat-beams'
 URL (`.../archive/<sha>.tar.gz`) needs no git.
 
 uv enters the image from a named stage (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS
-uv`, then `COPY --from=uv`), not `COPY --from=<image>`: Dependabot's Docker
-parser reads only `FROM` lines. Dependabot opens security updates only
-(`open-pull-requests-limit: 0` for every ecosystem), so the stage is bumped by
+uv`, then `COPY --from=uv`), not `COPY --from=<image>`, so its version sits on
+one `FROM` line. Dependabot opens security updates only
+(`open-pull-requests-limit: 0` for uv and github-actions; it has no Docker
+security updates, so there is no `docker` entry), so the stage is bumped by
 hand, in hip-cargo's and the template's Dockerfile together (a drift test
 checks they match). It must not lag the uv that writes `uv.lock`, because the
 build's `--locked` re-checks the lock with the image's uv. The image's Python

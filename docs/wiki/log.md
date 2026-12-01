@@ -15,6 +15,8 @@ last_verified_commit: 094cf83
   by hand; the drift test keeps them equal.
 - The ruff pre-commit hooks are local `uv run --no-sync ruff` hooks, so there
   is no ruff-pre-commit `rev` to keep in step with `uv.lock` (#119).
+- Dropped the `docker` entry: Dependabot has no Docker security updates, so at
+  limit 0 it did nothing.
 
 ## 2026-11-30 — `container-execution.md`: extras pre-flight (verified at `66d7a56`)
 

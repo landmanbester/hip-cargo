@@ -79,11 +79,13 @@ ruff moves, and the hook and CI then format differently.
 **Dependabot opens security updates only.** Every ecosystem in
 `.github/dependabot.yml` has `open-pull-requests-limit: 0`; version bumps are
 done by hand. Do not express this with `allow:`, which filters security updates
-too.
+too. There is no `docker` entry, as Dependabot has no Docker security updates.
+Security updates fire only when the repository's Dependabot alerts and security
+updates settings are on.
 
 **Keep the image's uv current.** The `Dockerfile` takes uv from a named stage
 (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`); never turn it back into
-`COPY --from=<image>`, which Dependabot cannot see. Bump it by hand: the
+`COPY --from=<image>`, which hides the version. Bump it by hand: the
 image's uv must not lag the uv that writes `uv.lock`, since the build's
 `--locked` re-checks the lock with it. When a bump moves uv past the `uv_build` cap in `[build-system]`,
 raise the cap to the next minor in the same change.

@@ -50,12 +50,15 @@ This is mandatory. Do not consider a feature complete until linting passes clean
   `.github/dependabot.yml` (and the template's identical copy) has
   `open-pull-requests-limit: 0`, so version bumps are done by hand, in
   hip-cargo's file and its template copy together. Never use `allow:` for this;
-  it filters security updates too.
+  it filters security updates too. There is no `docker` entry: Dependabot has
+  no Docker security updates. Security updates only fire when the repository's
+  Dependabot alerts and security updates settings are on.
 * **The pre-commit ruff is the locked ruff.** The ruff hooks are `local` hooks
   running `uv run --no-sync ruff`, here and in the template; never switch back
   to `astral-sh/ruff-pre-commit`, whose `rev` drifts from `uv.lock` (#119).
 * **The image's uv is a named Dockerfile stage** (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`);
-  never use `COPY --from=<image>`, which Dependabot cannot see. Bump it by hand
+  never use `COPY --from=<image>`; the drift tests read the version from that
+  `FROM` line. Bump it by hand
   in both Dockerfiles: it must not lag the uv that writes `uv.lock`. When a bump
   moves uv past the `uv_build` cap in `[build-system]`, raise the cap (here and
   in the template) in the same change.
