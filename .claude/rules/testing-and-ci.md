@@ -49,7 +49,9 @@ This is mandatory. Do not consider a feature complete until linting passes clean
 * **The image's uv is a named Dockerfile stage** (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`)
   so Dependabot's monthly `docker` updates can bump it; never use
   `COPY --from=<image>`, which Dependabot cannot see. It must not lag the uv
-  that writes `uv.lock`. When a bump moves uv past the `uv_build` cap in
+  that writes `uv.lock`. hip-cargo's `docker` entry also lists
+  `/src/hip_cargo/templates` with `group-by: dependency-name`, so one PR bumps
+  both Dockerfiles. When a bump moves uv past the `uv_build` cap in
   `[build-system]`, raise the cap (here and in the template) in the same change.
 
 * **CI runs on pull requests only** (into `main` or a long-lived `dev-*`

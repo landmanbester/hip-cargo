@@ -81,7 +81,10 @@ URL (`.../archive/<sha>.tar.gz`) needs no git.
 uv enters the image from a named stage (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS
 uv`, then `COPY --from=uv`), not `COPY --from=<image>`: Dependabot's Docker
 parser reads only `FROM` lines. The `docker` entry in `dependabot.yml` bumps it
-monthly. It must not lag the uv that writes `uv.lock`, because the build's
+monthly. hip-cargo's entry lists both its own and the template's Dockerfile
+(`directories`) with `group-by: dependency-name`, so one PR bumps both and
+`test_template_dockerfile_uses_the_same_uv_as_hip_cargo` passes on it; the
+template's `dependabot.yml` differs from hip-cargo's only there. It must not lag the uv that writes `uv.lock`, because the build's
 `--locked` re-checks the lock with the image's uv. The same entry ignores minor
 and major updates to `python`: the image's Python minor is chosen by hand, and
 the `-slim` tag already floats patch releases. `uv_build` in `[build-system]`

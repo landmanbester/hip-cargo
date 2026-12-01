@@ -53,8 +53,38 @@ def test_workflow_action_versions_match(workflow: str):
     assert _uses(TEMPLATES / "workflows" / workflow) == _uses(ROOT / ".github" / "workflows" / workflow)
 
 
+# hip-cargo's docker entry also covers the template's Dockerfile, which a scaffold
+# does not have; otherwise the two configs are identical.
+OWN_DOCKER_ONLY = {
+    """  # hip-cargo also lists the `hip-cargo init` template's Dockerfile, and
+  # `group-by: dependency-name` bumps both in one PR (a scaffold has one).
+""": "",
+    """    directories:
+      - "/"
+      - "/src/hip_cargo/templates"
+""": """    directory: "/"
+""",
+    """        group-by: dependency-name
+""": "",
+}
+
+
 def test_dependabot_config_matches():
-    assert (TEMPLATES / "dependabot.yml").read_text() == (ROOT / ".github" / "dependabot.yml").read_text()
+    own = (ROOT / ".github" / "dependabot.yml").read_text()
+    for snippet, replacement in OWN_DOCKER_ONLY.items():
+        assert own.count(snippet) == 1, f"hip-cargo's dependabot.yml lost: {snippet!r}"
+        own = own.replace(snippet, replacement)
+    assert (TEMPLATES / "dependabot.yml").read_text() == own
+
+
+def test_dependabot_bumps_both_dockerfiles_together() -> None:
+    """One PR per uv bump updates both Dockerfiles, so the drift test below passes on it."""
+    updates = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text())["updates"]
+    docker = next(u for u in updates if u["package-ecosystem"] == "docker")
+    template_dir = "/" + str((TEMPLATES).relative_to(ROOT))
+    assert docker["directories"] == ["/", template_dir]
+    assert (ROOT / template_dir.lstrip("/") / "Dockerfile").is_file()
+    assert docker["groups"]["docker"]["group-by"] == "dependency-name"
 
 
 def test_template_requirements_are_pep508():
@@ -188,7 +218,7 @@ def test_dependabot_tracks_docker_images_but_not_the_python_minor() -> None:
 
 
 def test_template_dockerfile_uses_the_same_uv_as_hip_cargo() -> None:
-    """Dependabot bumps only the root Dockerfile; this fails its PR until the template follows."""
+    """Dependabot bumps both in one PR; this catches a hand edit, or a bump split across PRs."""
     pattern = re.compile(r"^FROM ghcr\.io/astral-sh/uv:(\S+) AS uv$", re.MULTILINE)
     own = pattern.search((ROOT / "Dockerfile").read_text()).group(1)
     template = pattern.search((TEMPLATES / "Dockerfile").read_text()).group(1)

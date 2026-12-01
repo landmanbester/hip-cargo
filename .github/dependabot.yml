@@ -66,8 +66,12 @@ updates:
   # these are build tools, so a limit of 0 would freeze them, and an old uv can
   # misread a uv.lock written by a newer one. Python's minor version is the
   # image's runtime and is chosen by hand; the -slim tag already floats patches.
+  # hip-cargo also lists the `hip-cargo init` template's Dockerfile, and
+  # `group-by: dependency-name` bumps both in one PR (a scaffold has one).
   - package-ecosystem: "docker"
-    directory: "/"
+    directories:
+      - "/"
+      - "/src/hip_cargo/templates"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 1
@@ -83,5 +87,6 @@ updates:
           - "*"
       docker:
         applies-to: version-updates
+        group-by: dependency-name
         patterns:
           - "*"
