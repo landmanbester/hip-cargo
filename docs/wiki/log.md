@@ -2,11 +2,21 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-11-30
-last_verified_commit: 66d7a56
+timestamp: 2026-12-01
+last_verified_commit: ddf7f39
 ---
 
 # Wiki changelog
+
+## 2026-12-01 — `container-execution.md`: Dependabot security-only (verified at `ddf7f39`)
+
+- Every Dependabot ecosystem (hip-cargo and the template) has
+  `open-pull-requests-limit: 0`, so the uv stage in both Dockerfiles is bumped
+  by hand; the drift test keeps them equal.
+- The ruff pre-commit hooks are local `uv run --no-sync ruff` hooks, so there
+  is no ruff-pre-commit `rev` to keep in step with `uv.lock` (#119).
+- Dropped the `docker` entry: Dependabot has no Docker security updates, so at
+  limit 0 it did nothing.
 
 ## 2026-11-30 — `container-execution.md`: extras pre-flight (verified at `66d7a56`)
 

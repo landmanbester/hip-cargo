@@ -1,8 +1,8 @@
 """Guard the ``hip-cargo init`` templates against drifting from hip-cargo's own config.
 
-The templates mirror hip-cargo's own workflows and tooling, but Dependabot only
-bumps the real files, so the copies under ``src/hip_cargo/templates`` fall behind
-silently. These tests fail as soon as the two disagree.
+The templates mirror hip-cargo's own workflows and tooling, but a bump to the
+real files (by hand, or a Dependabot security update) leaves the copies under
+``src/hip_cargo/templates`` behind silently. These tests fail as soon as the two disagree.
 """
 
 import json
@@ -91,14 +91,20 @@ def test_precommit_revs_match():
     assert template == own
 
 
-def test_precommit_ruff_matches_locked_ruff():
-    """The pre-commit ruff must format exactly like the ruff that generate-function runs."""
-    lock = tomllib.loads((ROOT / "uv.lock").read_text())
-    locked = next(p["version"] for p in lock["package"] if p["name"] == "ruff")
-    rev = _precommit_revs((ROOT / ".pre-commit-config.yaml").read_text())[
-        "https://github.com/astral-sh/ruff-pre-commit"
-    ]
-    assert rev == f"v{locked}"
+@pytest.mark.parametrize(
+    "config", [TEMPLATES / "pre-commit-config.yaml", ROOT / ".pre-commit-config.yaml"], ids=["template", "own"]
+)
+def test_precommit_ruff_is_the_locked_ruff(config: Path) -> None:
+    """The ruff hooks run `uv run --no-sync ruff`, so they format exactly like CI and generate-function.
+
+    A pinned `astral-sh/ruff-pre-commit` rev drifts from uv.lock whenever ruff moves
+    (#119), and nothing can bump the two together.
+    """
+    repos = yaml.safe_load(config.read_text())["repos"]
+    assert all("ruff-pre-commit" not in repo["repo"] for repo in repos)
+    hooks = {hook["id"]: hook for repo in repos if repo["repo"] == "local" for hook in repo["hooks"]}
+    assert hooks["ruff-check"]["entry"] == "uv run --no-sync ruff check --fix --force-exclude"
+    assert hooks["ruff-format"]["entry"] == "uv run --no-sync ruff format --force-exclude"
 
 
 def test_publish_container_matches_template():
@@ -170,25 +176,29 @@ def test_dockerfile_installs_from_the_lock(dockerfile: Path) -> None:
 
 
 @pytest.mark.parametrize("dockerfile", [TEMPLATES / "Dockerfile", ROOT / "Dockerfile"], ids=["template", "own"])
-def test_dockerfile_uv_is_a_stage_dependabot_can_bump(dockerfile: Path) -> None:
-    """Dependabot reads only FROM lines, so uv must be a named stage, not `COPY --from=<image>`."""
+def test_dockerfile_uv_is_a_named_stage(dockerfile: Path) -> None:
+    """uv's version lives on one FROM line (the uv drift test reads it), not in `COPY --from=<image>`."""
     text = dockerfile.read_text()
     assert re.search(r"^FROM ghcr\.io/astral-sh/uv:\d+\.\d+\.\d+ AS uv$", text, re.MULTILINE)
     assert "COPY --from=uv " in text
     assert "COPY --from=ghcr.io" not in text
 
 
-def test_dependabot_tracks_docker_images_but_not_the_python_minor() -> None:
-    """The uv stage gets version updates; the image's Python minor stays a deliberate choice."""
+def test_dependabot_opens_security_updates_only() -> None:
+    """A limit of 0 stops version-update PRs; security updates ignore it.
+
+    Docker has no Dependabot security updates, so it has no entry.
+    """
     updates = yaml.safe_load((TEMPLATES / "dependabot.yml").read_text())["updates"]
-    docker = next(u for u in updates if u["package-ecosystem"] == "docker")
-    assert docker["open-pull-requests-limit"] > 0
-    python = next(i for i in docker["ignore"] if i["dependency-name"] == "python")
-    assert "version-update:semver-minor" in python["update-types"]
+    assert {u["package-ecosystem"] for u in updates} == {"uv", "github-actions"}
+    for update in updates:
+        assert update["open-pull-requests-limit"] == 0, update["package-ecosystem"]
+        # `allow` would filter security updates too.
+        assert "allow" not in update, update["package-ecosystem"]
 
 
 def test_template_dockerfile_uses_the_same_uv_as_hip_cargo() -> None:
-    """Dependabot bumps only the root Dockerfile; this fails its PR until the template follows."""
+    """A bump to the root Dockerfile's uv stage must reach the template in the same change."""
     pattern = re.compile(r"^FROM ghcr\.io/astral-sh/uv:(\S+) AS uv$", re.MULTILINE)
     own = pattern.search((ROOT / "Dockerfile").read_text()).group(1)
     template = pattern.search((TEMPLATES / "Dockerfile").read_text()).group(1)

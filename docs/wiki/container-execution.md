@@ -3,8 +3,8 @@ type: reference
 title: Container execution and image lifecycle
 description: The _container_image.py contract, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
-timestamp: 2026-11-30
-last_verified_commit: 66d7a56
+timestamp: 2026-12-01
+last_verified_commit: ddf7f39
 ---
 
 # Container execution and image lifecycle
@@ -79,14 +79,16 @@ extra also lists, since uv keeps one source per package (meerkat-beams'
 URL (`.../archive/<sha>.tar.gz`) needs no git.
 
 uv enters the image from a named stage (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS
-uv`, then `COPY --from=uv`), not `COPY --from=<image>`: Dependabot's Docker
-parser reads only `FROM` lines. The `docker` entry in `dependabot.yml` bumps it
-monthly. It must not lag the uv that writes `uv.lock`, because the build's
-`--locked` re-checks the lock with the image's uv. The same entry ignores minor
-and major updates to `python`: the image's Python minor is chosen by hand, and
-the `-slim` tag already floats patch releases. `uv_build` in `[build-system]`
-is capped at the next uv minor (hip-cargo's and the template's move together),
-so bump the cap when Dependabot moves uv past it; a newer uv still builds,
+uv`, then `COPY --from=uv`), not `COPY --from=<image>`, so its version sits on
+one `FROM` line. Dependabot opens security updates only
+(`open-pull-requests-limit: 0` for uv and github-actions; it has no Docker
+security updates, so there is no `docker` entry), so the stage is bumped by
+hand, in hip-cargo's and the template's Dockerfile together (a drift test
+checks they match). It must not lag the uv that writes `uv.lock`, because the
+build's `--locked` re-checks the lock with the image's uv. The image's Python
+minor is chosen by hand, and the `-slim` tag already floats patch releases.
+`uv_build` in `[build-system]` is capped at the next uv minor (hip-cargo's and
+the template's move together), so bump the cap when uv moves past it; a newer uv still builds,
 with a warning, by fetching an in-range `uv_build`.
 
 The `hip-cargo init` templates (`templates/workflows/publish-container.yml`,
