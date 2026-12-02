@@ -275,3 +275,10 @@ def test_hooks_run_once_per_commit(config: Path) -> None:
     data = yaml.safe_load(config.read_text())
     assert data["default_install_hook_types"] == ["pre-commit", "commit-msg"]
     assert data["default_stages"] == ["pre-commit"]
+
+
+def test_cliff_body_matches_template() -> None:
+    """hip-cargo renders its changelog entries with the template's body and preprocessors."""
+    own, template = (tomllib.loads(p.read_text()) for p in (ROOT / "cliff.toml", TEMPLATES / "cliff.toml"))
+    assert own["changelog"]["body"] == template["changelog"]["body"]
+    assert own["git"]["commit_preprocessors"] == template["git"]["commit_preprocessors"]
