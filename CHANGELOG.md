@@ -5,6 +5,34 @@ All notable changes to hip-cargo are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-02
+
+### CI
+
+- Drop the no-op docker Dependabot entry and stale comments
+- Limit Dependabot to security updates, run the locked ruff in pre-commit
+
+### Dependencies
+
+- Bump the template Dockerfile's uv stage to 0.13.10
+- Bump astral-sh/uv from 0.13.9 to 0.13.10 in the docker group
+
+### Documentation
+
+- **wiki**: Restamp container-execution at 7941369
+- **wiki**: Restamp container-execution at ddf7f39
+- **wiki**: Restamp container-execution at the Dependabot change
+
+### Fixed
+
+- **init**: Keep (#N) references in the changelog template
+
+### Testing
+
+- Render the changelog with each cliff.toml
+- Annotate the pre-commit ruff drift test's return type
+
+
 ## [0.5.0rc2] - 2026-11-30
 
 ### Testing
@@ -701,6 +729,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial commit
 
 
+[0.5.0]: https://github.com/landmanbester/hip-cargo/compare/v0.5.0rc2...v0.5.0
 [0.5.0rc2]: https://github.com/landmanbester/hip-cargo/compare/v0.5.0rc1...v0.5.0rc2
 [0.5.0rc1]: https://github.com/landmanbester/hip-cargo/compare/v0.4.0...v0.5.0rc1
 [0.4.0]: https://github.com/landmanbester/hip-cargo/compare/v0.3.0...v0.4.0
