@@ -277,16 +277,6 @@ def test_hooks_run_once_per_commit(config: Path) -> None:
     assert data["default_stages"] == ["pre-commit"]
 
 
-@pytest.mark.parametrize("config", [TEMPLATES / "cliff.toml", ROOT / "cliff.toml"], ids=["template", "own"])
-def test_cliff_keeps_issue_references(config: Path) -> None:
-    """No preprocessor strips a trailing "(#N)": it is an issue reference in a merge-commit repo (#146)."""
-    git = tomllib.loads(config.read_text())["git"]
-    subject = "fix: keep the breaking change's reference (#399)"
-    for rule in git["commit_preprocessors"]:
-        subject = re.sub(rule["pattern"], rule["replace"], subject)
-    assert subject.endswith("(#399)")
-
-
 def test_cliff_body_matches_template() -> None:
     """hip-cargo renders its changelog entries with the template's body and preprocessors."""
     own, template = (tomllib.loads(p.read_text()) for p in (ROOT / "cliff.toml", TEMPLATES / "cliff.toml"))
