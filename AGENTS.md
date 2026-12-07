@@ -4,7 +4,14 @@
 
 **hip-cargo** is a lightweight tool for generating Stimela cab definitions from Python functions decorated with type hints. The project prioritizes **simplicity and minimalism** over feature completeness. When in doubt, consult the principles outlined in [The Twelve Factor App](https://12factor.net/) for guidance on how to work with this code base.
 
-*Note: Detailed domain logic, Python standards, and CI/CD rules have been modularized into the `.agents/rules/` directory for progressive disclosure.*
+Detailed domain logic, Python standards and CI/CD rules live in `.agents/rules/`. Before editing,
+read the rule file for the files you are touching:
+
+| Rule file | Read when editing |
+|---|---|
+| `.agents/rules/architecture.md` | `src/hip_cargo/**/*.py` |
+| `.agents/rules/python-standards.md` | any `**/*.py` (new or existing) |
+| `.agents/rules/testing-and-ci.md` | `tests/**/*.py` or `.github/workflows/*.yml` |
 
 ## LLM Wiki (canonical implementation reference)
 
