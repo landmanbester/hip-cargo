@@ -1,10 +1,10 @@
-# CLAUDE.md - Project Context for Claude Code
+# AGENTS.md - Project Context for AI Coding Agents
 
 ## Project Overview
 
 **hip-cargo** is a lightweight tool for generating Stimela cab definitions from Python functions decorated with type hints. The project prioritizes **simplicity and minimalism** over feature completeness. When in doubt, consult the principles outlined in [The Twelve Factor App](https://12factor.net/) for guidance on how to work with this code base.
 
-*Note: Detailed domain logic, Python standards, and CI/CD rules have been modularized into the `.claude/rules/` directory for progressive disclosure.*
+*Note: Detailed domain logic, Python standards, and CI/CD rules have been modularized into the `.agents/rules/` directory for progressive disclosure.*
 
 ## LLM Wiki (canonical implementation reference)
 
@@ -35,7 +35,7 @@ against.
 
 **Never change the container image tag** (`CONTAINER_IMAGE` in
 `src/hip_cargo/_container_image.py`, or the `image:` line in `cabs/*.yml`).
-The maintainer sets it by hand — see `.claude/rules/architecture.md` §4.
+The maintainer sets it by hand — see `.agents/rules/architecture.md` §4.
 
 ## Mandatory Development Workflow
 

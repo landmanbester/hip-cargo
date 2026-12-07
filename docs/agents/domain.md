@@ -2,7 +2,7 @@
 
 How the engineering skills should consume this repo's domain documentation when exploring the codebase.
 
-For implementation detail (container execution, remote URIs, cab YAML emission), `docs/wiki/` is the canonical reference; see `CLAUDE.md`. The glossary and ADRs below capture domain vocabulary and decisions, not implementation.
+For implementation detail (container execution, remote URIs, cab YAML emission), `docs/wiki/` is the canonical reference; see `AGENTS.md`. The glossary and ADRs below capture domain vocabulary and decisions, not implementation.
 
 ## Before exploring, read these
 
