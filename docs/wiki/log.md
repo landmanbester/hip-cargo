@@ -3,12 +3,12 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-10
-last_verified_commit: bfef30b
+last_verified_commit: 32b9eac
 ---
 
 # Wiki changelog
 
-## 2026-12-10 — `container-execution.md`: hatchling build backend (verified at `bfef30b`)
+## 2026-12-10 — `container-execution.md`: hatchling build backend (verified at `32b9eac`)
 
 - hip-cargo and the template build with hatchling 1.27 or later (the first to
   write the PEP 639 license fields), uncapped, so a uv bump no longer has a
