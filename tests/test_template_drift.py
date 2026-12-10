@@ -146,6 +146,25 @@ def test_ci_tests_the_oldest_supported_python(ci: Path, pyproject: Path) -> None
     assert min(matrix["python-version"], key=_version_key) == _floor(pyproject)
 
 
+@pytest.mark.parametrize(
+    ("ci", "pyproject"),
+    [
+        (TEMPLATES / "workflows" / "ci.yml", TEMPLATES / "pyproject.toml"),
+        (ROOT / ".github" / "workflows" / "ci.yml", ROOT / "pyproject.toml"),
+    ],
+    ids=["template", "own"],
+)
+def test_classifiers_list_every_python_the_ci_matrix_spans(ci: Path, pyproject: Path) -> None:
+    """CI tests only the oldest and newest Python, and takes every minor version between them as supported."""
+    matrix_versions = yaml.safe_load(ci.read_text())["jobs"]["test"]["strategy"]["matrix"]["python-version"]
+    oldest_minor = _version_key(min(matrix_versions, key=_version_key))[1]
+    newest_minor = _version_key(max(matrix_versions, key=_version_key))[1]
+    prefix = "Programming Language :: Python :: 3."
+    classifiers = tomllib.loads(pyproject.read_text())["project"]["classifiers"]
+    listed_minors = sorted(int(c.removeprefix(prefix)) for c in classifiers if c.startswith(prefix))
+    assert listed_minors == list(range(oldest_minor, newest_minor + 1))
+
+
 def test_template_ci_runs_lightweight_install_at_the_floor():
     """The lightweight job runs the CLI without the ``full`` extra on the floor Python."""
     jobs = yaml.safe_load((TEMPLATES / "workflows" / "ci.yml").read_text())["jobs"]
