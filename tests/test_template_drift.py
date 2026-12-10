@@ -72,7 +72,8 @@ def test_template_hip_cargo_floor_is_current_release():
     assert f"hip-cargo>={__version__}" in deps
 
 
-def test_build_backend_constraint_matches():
+def test_build_requirements_match():
+    """The template's build requirements are kept equal to hip-cargo's own."""
     own = tomllib.loads((ROOT / "pyproject.toml").read_text())["build-system"]["requires"]
     template = tomllib.loads((TEMPLATES / "pyproject.toml").read_text())["build-system"]["requires"]
     assert template == own
@@ -255,13 +256,6 @@ def test_template_dockerfile_uses_the_same_uv_as_hip_cargo() -> None:
     own = pattern.search((ROOT / "Dockerfile").read_text()).group(1)
     template = pattern.search((TEMPLATES / "Dockerfile").read_text()).group(1)
     assert template == own, f"set the uv stage in templates/Dockerfile to {own}"
-
-
-def test_template_uv_build_cap_matches_hip_cargo() -> None:
-    """The template's [build-system] is kept aligned with hip-cargo's own."""
-    own = tomllib.loads((ROOT / "pyproject.toml").read_text())["build-system"]["requires"]
-    template = tomllib.loads((TEMPLATES / "pyproject.toml").read_text())["build-system"]["requires"]
-    assert template == own
 
 
 @pytest.mark.parametrize(

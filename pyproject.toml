@@ -49,8 +49,14 @@ Repository = "https://github.com/landmanbester/hip-cargo"
 hip-cargo = "hip_cargo.cli:app"
 
 [build-system]
-requires = ["uv_build>=0.8.3,<0.14.0"]
-build-backend = "uv_build"
+# hatchling 1.27 is the first to write the PEP 639 license fields (License-Expression, License-File).
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+# hatchling's default sdist holds every file git doesn't ignore. This keeps it to the package,
+# plus the pyproject.toml, readme, license and .gitignore that hatchling always adds.
+only-include = ["src"]
 
 [tool.ruff]
 line-length = 120

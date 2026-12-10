@@ -84,7 +84,7 @@ hip-cargo init --project-name my-project --github-user myuser
 This creates a ready-to-use project directory with:
 
 - **src layout** with separate `cli/`, `core/`, and `cabs/` directories
-- **pyproject.toml** (PEP 621 compliant) with `uv` as the build backend
+- **pyproject.toml** (PEP 621 compliant) with hatchling as the build backend
 - **GitHub Actions workflows** for CI, PyPI publishing, container publishing, and automated cab updates
 - **Pre-commit hooks** for ruff formatting/linting and automatic cab regeneration
 - **Dockerfile** for building container images uploaded to GitHub Container Registry

@@ -60,10 +60,8 @@ This is mandatory. Do not consider a feature complete until linting passes clean
   to `astral-sh/ruff-pre-commit`, whose `rev` drifts from `uv.lock` (#119).
 * **The image's uv is a named Dockerfile stage** (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`);
   never use `COPY --from=<image>`; the drift tests read the version from that
-  `FROM` line. Bump it by hand
-  in both Dockerfiles: it must not lag the uv that writes `uv.lock`. When a bump
-  moves uv past the `uv_build` cap in `[build-system]`, raise the cap (here and
-  in the template) in the same change.
+  `FROM` line. Bump it by hand in both Dockerfiles: it must not lag the uv
+  that writes `uv.lock`.
 
 * **CI runs on pull requests only** (into `main` or a long-lived `dev-*`
   integration branch), plus `workflow_dispatch`. A push to main is the merge of

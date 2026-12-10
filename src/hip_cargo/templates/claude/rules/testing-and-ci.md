@@ -87,8 +87,7 @@ updates settings are on.
 (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`); never turn it back into
 `COPY --from=<image>`, which hides the version. Bump it by hand: the
 image's uv must not lag the uv that writes `uv.lock`, since the build's
-`--locked` re-checks the lock with it. When a bump moves uv past the `uv_build` cap in `[build-system]`,
-raise the cap to the next minor in the same change.
+`--locked` re-checks the lock with it.
 
 ## 4. CI
 

@@ -4,7 +4,7 @@ title: Container execution and image lifecycle
 description: The _container_image.py contract, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
 timestamp: 2026-12-10
-last_verified_commit: 05d2d79
+last_verified_commit: bfef30b
 ---
 
 # Container execution and image lifecycle
@@ -91,9 +91,12 @@ hand, in hip-cargo's and the template's Dockerfile together (a drift test
 checks they match). It must not lag the uv that writes `uv.lock`, because the
 build's `--locked` re-checks the lock with the image's uv. The image's Python
 minor is chosen by hand, and the `-slim` tag already floats patch releases.
-`uv_build` in `[build-system]` is capped at the next uv minor (hip-cargo's and
-the template's move together), so bump the cap when uv moves past it; a newer uv still builds,
-with a warning, by fetching an in-range `uv_build`.
+
+hip-cargo and the template build with hatchling, uncapped, from 1.27 (the first
+release to write the PEP 639 license fields); a drift test keeps their build
+requirements equal. Both restrict the sdist to `src/` with `only-include`, so
+each sdist holds the package plus the `pyproject.toml`, readme, license and
+`.gitignore` that hatchling always adds.
 
 The `hip-cargo init` templates (`templates/workflows/publish-container.yml`,
 `templates/claude/rules/architecture.md`, `templates/CLAUDE.md`,
