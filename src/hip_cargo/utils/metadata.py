@@ -1,13 +1,9 @@
 """Hashable metadata container for stimela fields in Annotated type hints.
 
-Python 3.10's ``typing.get_type_hints`` wraps any ``Annotated`` whose default is
-``None`` in ``Optional[...]``. That triggers ``Union`` deduplication, which
-hashes the annotation; ``Annotated.__hash__`` in turn hashes ``__metadata__``.
-Plain ``dict`` metadata raises ``TypeError: unhashable type: 'dict'``.
-
 ``StimelaMeta`` replaces the legacy ``{"stimela": {...}}`` dict literal with an
 immutable, Mapping-compatible container that is hashable even when constructed
-from nested dicts or lists.
+from nested dicts or lists. An ``Annotated`` hint that carries it can therefore
+be hashed like any other type, while one that carries a plain ``dict`` cannot.
 """
 
 from collections.abc import Mapping

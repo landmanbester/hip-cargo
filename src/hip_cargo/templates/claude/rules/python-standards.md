@@ -4,7 +4,7 @@ Read this when editing or creating any `**/*.py` files.
 
 ## 1. Type Hints and Modern Python
 
-- **Python 3.10+.** Use modern syntax (`X | Y`, `list[int]`, etc.).
+- **Python 3.11+.** Use modern syntax (`X | Y`, `list[int]`, etc.).
 - **Type hints on every function signature.**
 - Use `from typing import Annotated` for Typer parameter annotations.
 

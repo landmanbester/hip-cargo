@@ -22,7 +22,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.10"
+          python-version: "3.11"
 
       # setup-uv caches uv's cache directory (it sets UV_CACHE_DIR) on GitHub-hosted
       # runners by default, keyed on OS, arch, Python and uv.lock. An actions/cache
@@ -40,7 +40,7 @@ jobs:
         run: uv run ruff check .
 
   test:
-    # Job names are what branch protection requires: Tests (3.10), Tests (3.14),
+    # Job names are what branch protection requires: Tests (3.11), Tests (3.14),
     # Tests (3.14, arm64).
     name: Tests (${{ matrix.python-version }}${{ matrix.arch-label }})
     runs-on: ${{ matrix.os }}
@@ -51,9 +51,8 @@ jobs:
       fail-fast: false
       matrix:
         # Oldest and newest supported Python only: code that passes both rarely
-        # breaks in between. The oldest must match requires-python, because the
-        # lightweight install (no `full` extra) has to work there.
-        python-version: ["3.10", "3.14"]
+        # breaks in between. The oldest must match requires-python.
+        python-version: ["3.11", "3.14"]
         os: [ubuntu-latest]
         include:
           # One arm64 job, matching the arm64 image publish-container builds. It

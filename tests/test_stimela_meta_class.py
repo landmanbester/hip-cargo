@@ -1,6 +1,6 @@
 """Tests for the StimelaMeta hashable metadata container."""
 
-from typing import Annotated, get_args, get_origin, get_type_hints
+from typing import Annotated, get_args, get_type_hints
 
 import pytest
 
@@ -104,32 +104,15 @@ def test_repr():
     assert "mkdir=False" in r
 
 
-def test_regression_python_310_optional_wrap():
-    """Annotated with StimelaMeta metadata must hash cleanly.
-
-    Python 3.10's ``get_type_hints`` wraps an ``Annotated`` whose default is
-    ``None`` in ``Optional[...]``; Union deduplication then hashes the
-    Annotated metadata, so any unhashable item (a plain dict) blows up.
-    StimelaMeta is hashable, so ``get_type_hints`` must succeed on all
-    supported Pythons — but on 3.10 the returned annotation is the Optional
-    wrapper (origin ``Union``), while 3.11+ returns the bare ``Annotated``.
-    """
-    from typing import Union
+def test_annotated_hint_with_stimela_meta_is_hashable():
+    """Hashing an Annotated hint hashes its metadata, which a plain dict would make raise ``TypeError``."""
 
     def f(x: Annotated[str, "info", StimelaMeta(skip=True)] = None) -> None:
         pass
 
-    hints = get_type_hints(f, include_extras=True)  # must not raise
-    annotation = hints["x"]
-    assert hash(annotation) is not None
-    if get_origin(annotation) is Union:  # Python 3.10 Optional wrapping
-        annotated = next(a for a in get_args(annotation) if get_origin(a) is Annotated)
-    else:
-        annotated = annotation
-        assert get_origin(annotated) is Annotated
-    # StimelaMeta survives in __metadata__
-    metas = get_args(annotated)[1:]
-    assert any(isinstance(m, StimelaMeta) for m in metas)
+    annotation = get_type_hints(f, include_extras=True)["x"]
+    hash(annotation)  # Must not raise.
+    assert any(isinstance(m, StimelaMeta) for m in get_args(annotation)[1:])
 
 
 def test_keyerror_on_missing():

@@ -20,7 +20,6 @@ Read this when editing `src/<PACKAGE_NAME>/**` files.
 │       └── onboard.yml
 ├── tests/
 │   ├── test_install.py
-│   ├── test_extras.py         # No extra installs anything on Python 3.10
 │   └── test_roundtrip.py      # Guards the CLI → cab → CLI round-trip
 ├── Dockerfile                 # Builds the image referenced by _container_image.py
 ├── pyproject.toml
@@ -68,11 +67,6 @@ The lightweight install is **always sufficient to invoke any command** because
 the generated CLI wrappers fall back to running the same command inside the
 project's container when native imports fail (see §3).
 
-On Python 3.10 **only the lightweight install is supported**: `requires-python`
-stays at `>=3.10` so the package installs there, but the `full` extra (and so
-native execution and the full test suite) needs 3.11+. CI pins this with the
-`Lightweight install (3.10)` job.
-
 ### When you add a heavy dep
 
 - Add it to `[project.optional-dependencies].full` in `pyproject.toml`, **not**
@@ -80,16 +74,6 @@ native execution and the full test suite) needs 3.11+. CI pins this with the
   lightweight install remains lightweight.
 - Import it **only from inside `core/`**. Never import it from `cli/` at module
   scope.
-- Mark it `"<dep>>=X.Y; python_version >= '3.11'"`, joined with `and` to any
-  marker it already has (`"tbb>=2021.13; python_version >= '3.11' and
-  platform_machine == 'x86_64'"`). Every requirement of every extra needs this,
-  not only those without a 3.10 release: packaging has no per-extra
-  `requires-python`, so one unmarked line gives a 3.10 `[full]` install part of
-  the stack, and commands then run natively and fail part-way instead of
-  falling back to the container. `tests/test_extras.py` fails on an unmarked
-  line; list an extra that core/ does not need (e.g. an fsspec backend) in its
-  `LIGHTWEIGHT_EXTRAS`. Do **not** raise `requires-python` instead: that would
-  drop the lightweight install on 3.10.
 
 ## 3. Container Fallback & Backends
 
@@ -123,10 +107,10 @@ def my_command(...):
 Only the pre-flight and the imports sit inside the `try`. The pre-flight reads
 package metadata, imports nothing heavy, and raises `ImportError` when a
 requirement of the `full` extra is missing, or when none of its requirements
-applies here (Python 3.10, where every line is marked 3.11+). An installed
-version that `pyproject.toml` excludes only warns. It does the same for the
-extra of any parameter this run sets away from its default that declares one
-(below), then checks remote URIs. The core call runs in
+applies here (say, every line is marked `sys_platform == 'linux'`, on a Mac).
+An installed version that `pyproject.toml` excludes only warns. It does the
+same for the extra of any parameter this run sets away from its default that
+declares one (below), then checks remote URIs. The core call runs in
 `else:`, so an `ImportError` raised *during* a run propagates with its real
 traceback instead of re-running the command in a container. A failed import
 whose module lies in `<PACKAGE_NAME>` itself (a renamed symbol, a deleted module)

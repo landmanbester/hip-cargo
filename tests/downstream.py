@@ -15,18 +15,13 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import tarfile
+import tomllib
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover - exercised on 3.10 only
-    import tomli as tomllib
 
 MANIFEST = Path(__file__).parent / "downstream.toml"
 PYPI_JSON = "https://pypi.org/pypi/{name}/json"

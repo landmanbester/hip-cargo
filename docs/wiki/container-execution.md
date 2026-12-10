@@ -3,8 +3,8 @@ type: reference
 title: Container execution and image lifecycle
 description: The _container_image.py contract, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
-timestamp: 2026-12-01
-last_verified_commit: 7941369
+timestamp: 2026-12-10
+last_verified_commit: 3606e07
 ---
 
 # Container execution and image lifecycle
@@ -114,10 +114,10 @@ guard only `preflight(func, params)` and the lazy core import with
 (`utils/extras.py`) and raises `ImportError` when a requirement of the
 distribution's `full` extra is missing (a short "is not installed" when nothing
 of it is, else the first three and a count), or when the extra has requirements
-but none applies to this environment (e.g. Python 3.10 with every line marked
-3.11+; that error has no `name`, so `auto` falls back). An installed version
-the specifier excludes only issues a `UserWarning`. It does the
-same for the extra a parameter declares with
+but none applies to this environment (e.g. every line marked
+`sys_platform == 'linux'`, on a Mac; that error has no `name`, so `auto` falls
+back). An installed version the specifier excludes only issues a `UserWarning`.
+It does the same for the extra a parameter declares with
 `StimelaMeta(metadata={"requires_extra": ...})` when the run sets that
 parameter away from its default; a string default is first converted the way
 Typer converts it (the option's `parser=`, else the parameter's type), so

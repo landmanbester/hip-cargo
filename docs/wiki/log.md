@@ -2,11 +2,17 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-01
-last_verified_commit: 7941369
+timestamp: 2026-12-10
+last_verified_commit: 3606e07
 ---
 
 # Wiki changelog
+
+## 2026-12-10 — `container-execution.md`: Python 3.11 floor (verified at `3606e07`)
+
+- hip-cargo and the template require Python 3.11 or later, so the extras
+  pre-flight's example of an extra with no requirement for this environment
+  is now a platform marker rather than Python 3.10 under #142's markers.
 
 ## 2026-12-01 — `container-execution.md`: changelog issue references (verified at `7941369`)
 
