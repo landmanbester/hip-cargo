@@ -22,8 +22,9 @@ disclosure. Read the relevant file before editing the matching files.*
 | `.claude/rules/testing-and-ci.md` | `tests/**` or `.github/workflows/**` — round-trip tests, dev workflow, commits. |
 
 **Never change the container image tag** (`CONTAINER_IMAGE` in
-`src/<PACKAGE_NAME>/_container_image.py`, or the `image:` line in `cabs/*.yml`).
-The maintainer sets it by hand — see `.claude/rules/architecture.md`.
+`src/<PACKAGE_NAME>/_container_image.py`, or the `image:` line in `cabs/*.yml`),
+and never edit or commit the image version file (`cabs/image-version.yml`),
+which hip-cargo-plugins writes — see `.claude/rules/architecture.md`.
 
 ---
 

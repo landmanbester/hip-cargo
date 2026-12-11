@@ -50,6 +50,8 @@ def init(
     if cli_command is None:
         cli_command = project_name
     year = str(datetime.datetime.now().year)
+    # Image names must be lowercase, and a GitHub owner may have capitals.
+    registry = f"ghcr.io/{github_user.lower()}"
 
     # Auto-detect author info from git config
     if author_name is None:
@@ -60,6 +62,7 @@ def init(
     # Validate project_dir doesn't exist
     if project_dir.exists():
         raise RuntimeError(f"Directory already exists: {project_dir}")
+    _check_hooks_path_unset()
 
     # Build substitution dict
     subs = {
@@ -67,6 +70,7 @@ def init(
         "<PACKAGE_NAME>": package_name,
         "<GITHUB_USER>": github_user,
         "<GITHUB_URL>": github_url,
+        "<REGISTRY>": registry,
         "<DESCRIPTION>": description,
         "<AUTHOR_NAME>": author_name,
         "<AUTHOR_EMAIL>": author_email,
@@ -146,7 +150,7 @@ def init(
     _write_file(
         src_pkg / "_container_image.py",
         (
-            f'CONTAINER_IMAGE = "ghcr.io/{github_user}/{project_name}:latest"\n'
+            f'CONTAINER_IMAGE = "{registry}/{project_name}:latest"\n'
             "\n"
             "# Optional GPU passthrough for the container-fallback path.\n"
             '# Set GPU = True for a CUDA/GPU image, or "auto" to request a GPU only\n'
@@ -187,9 +191,16 @@ def init(
         f"```\n",
     )
 
-    # Post-generation steps
+    # Post-generation steps. hip-cargo-plugins' build hook refuses to install before the first
+    # commit, so the scaffold is committed before `uv sync`, which writes the image version file
+    # and adds the plugin's git hooks.
     print(f"\nProject created at: {project_dir}\n")
 
+    _git_init(default_branch, cwd=project_dir)
+    _run_command(["git", "config", "user.name", author_name], cwd=project_dir)
+    _run_command(["git", "config", "user.email", author_email], cwd=project_dir)
+    _run_command(["git", "add", "."], cwd=project_dir)
+    _run_command(["git", "commit", "-m", "chore: initial project scaffold"], cwd=project_dir)
     _run_command(["uv", "sync", "--group", "dev"], cwd=project_dir)
     _run_command(["uv", "run", "pytest", "tests/test_install.py", "-v"], cwd=project_dir)
     _run_command(
@@ -207,11 +218,10 @@ def init(
     )
     _run_command(["uv", "run", "ruff", "format", "."], cwd=project_dir)
     _run_command(["uv", "run", "ruff", "check", ".", "--fix"], cwd=project_dir)
-    _git_init(default_branch, cwd=project_dir)
-    _run_command(["git", "config", "user.name", author_name], cwd=project_dir)
-    _run_command(["git", "config", "user.email", author_email], cwd=project_dir)
+    # One commit holds everything. The amend's post-rewrite hook points the image version file at
+    # that commit's image.
     _run_command(["git", "add", "."], cwd=project_dir)
-    _run_command(["git", "commit", "-m", "chore: initial project scaffold"], cwd=project_dir)
+    _run_command(["git", "commit", "--amend", "--no-edit"], cwd=project_dir)
     # default_install_hook_types in .pre-commit-config.yaml wires up both the
     # pre-commit and commit-msg stages, so a plain install covers the
     # conventional-pre-commit hook when --auto-changelog is enabled.
@@ -311,11 +321,21 @@ def _write_file(path: Path, content: str) -> None:
     path.write_text(content)
 
 
-def _get_git_config(key: str) -> str | None:
-    """Run git config --get <key>, return None on failure."""
+def _get_git_config(key: str, scope: str | None = None) -> str | None:
+    """Get a git config setting, or None if it is unset.
+
+    Args:
+        key: The setting, such as user.name.
+        scope: The one scope to read, --system or --global, following its includes. By default git
+            reads every scope that applies where init runs.
+
+    Returns:
+        The setting's value, or None if it is unset or empty.
+    """
+    scope_args = [scope, "--includes"] if scope else []
     try:
         result = subprocess.run(
-            ["git", "config", "--get", key],
+            ["git", "config", *scope_args, "--get", key],
             capture_output=True,
             text=True,
             check=True,
@@ -323,6 +343,29 @@ def _get_git_config(key: str) -> str | None:
         return result.stdout.strip() or None
     except subprocess.CalledProcessError:
         return None
+
+
+def _check_hooks_path_unset() -> None:
+    """Refuse to scaffold while core.hooksPath is set, since init could not install its git hooks.
+
+    hip-cargo-plugins and pre-commit both refuse to install hooks while it is set, and init only
+    reaches them once the scaffold is written and committed.
+
+    Raises:
+        RuntimeError: If the system or global git config sets core.hooksPath.
+    """
+    # A new repository sees only these two scopes, not the local config of wherever init runs.
+    for scope in ("--system", "--global"):
+        hooks_path = _get_git_config("core.hooksPath", scope)
+        if hooks_path:
+            raise RuntimeError(
+                f"core.hooksPath is set to {hooks_path} in your {scope.removeprefix('--')} git config, "
+                "so the new project could not have its git hooks: hip-cargo-plugins and pre-commit "
+                "both refuse to install hooks while it is set. Nothing was written. Unset it and run "
+                "init again. If you can't have the plugin's hooks, run "
+                "`git config hip-cargo-plugins.gitHooks false` in the project afterwards, then "
+                "install it again to remove them."
+            )
 
 
 def _git_init(branch: str, cwd: Path) -> None:

@@ -17,6 +17,7 @@ Read this when editing `src/<PACKAGE_NAME>/**` files.
 │   │   └── onboard.py         # Mirrors cli/onboard.py — same function name, no decorators
 │   └── cabs/                  # AUTO-GENERATED Stimela YAMLs. Do NOT hand-edit.
 │       ├── __init__.py
+│       ├── image-version.yml  # Written by hip-cargo-plugins; git ignores it
 │       └── onboard.yml
 ├── tests/
 │   ├── test_install.py
@@ -158,23 +159,30 @@ execution on its own side and doesn't need them.
 The image tag is owned by `src/<PACKAGE_NAME>/_container_image.py`:
 
 ```python
-CONTAINER_IMAGE = "ghcr.io/<GITHUB_USER>/<PROJECT_NAME>:latest"
+CONTAINER_IMAGE = "<REGISTRY>/<PROJECT_NAME>:latest"
 ```
 
 **Agents never change the image tag.** Do not edit `CONTAINER_IMAGE` or the
-`image:` line in `cabs/*.yml`; whatever value is on the branch is the
-maintainer's choice. The tag is set by:
+`image:` line in `cabs/*.yml`; the workflow and tbump below set them. Never
+edit or commit the image version file either. The tag is set by:
 
 1. **Merge to `<DEFAULT_BRANCH>`:** The `update-cabs.yml` workflow resets the
-   tag to `latest` and regenerates cabs in a `[skip checks]` commit;
-   `publish-container.yml` builds `:latest`.
+   tag to `latest` and regenerates cabs in a `[skip checks]` commit.
 2. **Releases:** `tbump <version>` rewrites the tag to the semantic version and
-   regenerates cabs as a `before_commit` hook; the `v*` tag builds that image.
-3. **Feature branches (maintainer only, optional):** PR pushes build nothing.
-   To test a branch image, the maintainer sets the tag by hand to the branch
-   name with `/` → `-` (`feat/x` → `:feat-x`) and runs
-   `gh workflow run publish-container.yml --ref <branch>`. A branch tag merged
-   into `<DEFAULT_BRANCH>` would conflict with the `update-cabs` reset.
+   regenerates cabs as a `before_commit` hook.
+
+Each commit also names its own image. hip-cargo-plugins' `image-version` build
+hook writes `src/<PACKAGE_NAME>/cabs/image-version.yml`, which git ignores,
+naming `<registry>/<name>:<version>-<hash>`, where the hash covers the image
+sources set in `pyproject.toml` (the Dockerfile and what it copies). An install
+writes the file, and the plugin's git hooks rewrite it whenever HEAD moves.
+`publish-container.yml` builds a commit's image under that tag when it is
+missing, on pushes to `<DEFAULT_BRANCH>`, on release tags, and on request for
+any commit (`gh workflow run publish-container.yml --ref <branch>`, or
+`-f commit=<full hash>`). It moves `:latest` to `<DEFAULT_BRANCH>`'s tip and
+adds `:X.Y.Z` and `:X.Y` at a release, so the tags above keep naming the right
+images. For an image of every pushed commit, change the workflow's
+`branches: [<DEFAULT_BRANCH>]` to `['**']`.
 
 ### GPU passthrough & extra run-args
 

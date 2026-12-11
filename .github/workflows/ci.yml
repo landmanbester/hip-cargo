@@ -30,6 +30,15 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
 
+      # hip-cargo-plugins is private until it is on PyPI, so uv's git fetch of it needs a read-only token.
+      - name: Give git read access to hip-cargo-plugins
+        env:
+          TOKEN: ${{ secrets.HIP_CARGO_PLUGINS_SECRET }}
+        run: >-
+          git config --global
+          url."https://x-access-token:${TOKEN}@github.com/JSKenyon/hip-cargo-plugins".insteadOf
+          "https://github.com/JSKenyon/hip-cargo-plugins"
+
       - name: Install dependencies
         run: uv sync --group dev
 
@@ -72,6 +81,15 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
+
+      # hip-cargo-plugins is private until it is on PyPI, so uv's git fetch of it needs a read-only token.
+      - name: Give git read access to hip-cargo-plugins
+        env:
+          TOKEN: ${{ secrets.HIP_CARGO_PLUGINS_SECRET }}
+        run: >-
+          git config --global
+          url."https://x-access-token:${TOKEN}@github.com/JSKenyon/hip-cargo-plugins".insteadOf
+          "https://github.com/JSKenyon/hip-cargo-plugins"
 
       - name: Install dependencies
         run: uv sync --group test

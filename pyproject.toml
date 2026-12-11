@@ -49,14 +49,26 @@ Repository = "https://github.com/landmanbester/hip-cargo"
 hip-cargo = "hip_cargo.cli:app"
 
 [build-system]
-# hatchling 1.27 is the first to write the PEP 639 license fields (License-Expression, License-File).
-requires = ["hatchling>=1.27.0"]
+requires = [
+    # hatchling 1.27 is the first to write the PEP 639 license fields (License-Expression, License-File).
+    "hatchling>=1.27.0",
+    # The image-version build hook. It is pinned to a commit while it is private and not on PyPI.
+    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@50b4e2e0a87a60b35b8bad7721cff89792d1483c",
+]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.sdist]
 # hatchling's default sdist holds every file git doesn't ignore. This keeps it to the package,
 # plus the pyproject.toml, readme, license and .gitignore that hatchling always adds.
 only-include = ["src"]
+
+# hip-cargo-plugins writes the image version file, src/hip_cargo/cabs/image-version.yml, which
+# names the image built from the commit at HEAD. Git ignores it.
+[tool.hatch.build.hooks.image-version]
+# In lowercase, as image names must be. The image is <registry>/<project name>:<derived tag>.
+registry = "ghcr.io/landmanbester"
+# The files the image is built from, which its tag hashes: the Dockerfile and what it copies.
+image-sources = ["Dockerfile", "LICENSE", "README.md", "pyproject.toml", "src", "uv.lock"]
 
 [tool.ruff]
 line-length = 120
@@ -101,7 +113,9 @@ markers = [
 dev = [
     "tbump>=6.11.0",
     "pre-commit>=4.0.0",
-    "ipdb"
+    "ipdb",
+    # The plugin's commands (image-reference, build-context, git-hook), for developers and CI.
+    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@50b4e2e0a87a60b35b8bad7721cff89792d1483c",
 ]
 test = [
     "git-cliff>=2.12",

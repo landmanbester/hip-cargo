@@ -37,6 +37,15 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
 
+      # hip-cargo-plugins is private until it is on PyPI, so uv's git fetch of it needs a read-only token.
+      - name: Give git read access to hip-cargo-plugins
+        env:
+          TOKEN: ${{ secrets.HIP_CARGO_PLUGINS_SECRET }}
+        run: >-
+          git config --global
+          url."https://x-access-token:${TOKEN}@github.com/JSKenyon/hip-cargo-plugins".insteadOf
+          "https://github.com/JSKenyon/hip-cargo-plugins"
+
       - name: Install dependencies
         run: uv sync
 
@@ -73,6 +82,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/hip_cargo/cabs/*.yml src/hip_cargo/_container_image.py
+          # Quoted, so git expands the glob and skips the image version file, which git ignores.
+          git add 'src/hip_cargo/cabs/*.yml' src/hip_cargo/_container_image.py
           git commit -m "chore: update cab definitions [skip checks]"
           git push

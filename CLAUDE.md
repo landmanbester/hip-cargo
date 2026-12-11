@@ -29,13 +29,15 @@ against.
 * Minimize external dependencies.
 * Current allowed dependencies: `typer`, `pyyaml`, `libcst`, `ruff`, `fsspec`, `universal-pathlib`, `packaging`.
 * **Note on packaging:** the wrapper's extras pre-flight evaluates requirement markers and specifiers from package metadata with it.
+* **Note on hip-cargo-plugins:** a build requirement and dev dependency, never imported by hip-cargo or its tests. Its `image-version` build hook writes the image version file.
 * **Note on Ruff:** `ruff` is a core dependency (not just dev) because `generate-function` runs `ruff format` and `ruff check --fix` on generated code.
 
 ## Container Image Tag
 
 **Never change the container image tag** (`CONTAINER_IMAGE` in
-`src/hip_cargo/_container_image.py`, or the `image:` line in `cabs/*.yml`).
-The maintainer sets it by hand — see `.claude/rules/architecture.md` §4.
+`src/hip_cargo/_container_image.py`, or the `image:` line in `cabs/*.yml`),
+and never edit or commit the image version file (`cabs/image-version.yml`),
+which hip-cargo-plugins writes — see `.claude/rules/architecture.md` §4.
 
 ## Mandatory Development Workflow
 
@@ -54,6 +56,7 @@ hip-cargo/
 │   ├── _container_image.py   # Container image URL + optional GPU/RUN_ARGS_* (single source of truth)
 │   ├── cabs/                 # Generated cab definitions (YAML)
 │   │   ├── __init__.py
+│   │   ├── image-version.yml # Written by hip-cargo-plugins; git ignores it
 │   │   ├── generate_cabs.yml
 │   │   ├── generate_function.yml
 │   │   ├── generate_schemas.yml

@@ -1,3 +1,6 @@
+# The image version file, which hip-cargo-plugins writes
+src/<PACKAGE_NAME>/cabs/image-version.yml
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

@@ -66,7 +66,7 @@ The following versioning schema is proposed:
 
 * use semantic versioning for releases
 * use `latest` tag for `main`/`master` branch
-* optionally, `branch-name` for a feature-branch image built on demand
+* every image also carries a derived tag, `<version>-<hash>`, which hip-cargo-plugins works out from the files the image is built from, so each commit names its own image
 
 This can all be automated with pre-commit hooks and GitHub actions.
 Use pre-commit hooks to auto-generate cab definitions on each commit.
@@ -88,6 +88,7 @@ This creates a ready-to-use project directory with:
 - **GitHub Actions workflows** for CI, PyPI publishing, container publishing, and automated cab updates
 - **Pre-commit hooks** for ruff formatting/linting and automatic cab regeneration
 - **Dockerfile** for building container images uploaded to GitHub Container Registry
+- **hip-cargo-plugins' build hook**, which names the image of each commit in a git-ignored image version file
 - **tbump configuration** with hooks for version bumping and cab regeneration
 - **License file** (MIT, Apache-2.0, or BSD-3-Clause)
 - **An `onboard` command** that prints step-by-step instructions for completing CI/CD setup
@@ -205,29 +206,26 @@ Add a `Dockerfile` at the root of your repository. For example, see [`Dockerfile
 
 You can automate cab generation using pre-commit hooks.
 See [`.pre-commit-config.yaml`](./pre-commit-config.yaml) for an example. This calls `generate-cabs` directly to regenerate cab YAML for all commands in your CLI module.
-The container image is read from `_container_image.py` in the package source directory, which serves as the single source of truth. The tag is `latest` on the default branch and a semantic version after a `tbump` release. Feature branches keep whatever tag they branched with unless you deliberately want a branch image (see below). The CLI source files are never modified during cab generation — only the YAML cab files are updated.
+The container image is read from `_container_image.py` in the package source directory, which serves as the single source of truth. The tag is `latest` on the default branch and a semantic version after a `tbump` release. The CLI source files are never modified during cab generation — only the YAML cab files are updated.
 
 You should be able to reuse the GitHub action for `hip-cargo` in `.github/workflows/update-cabs.yml` to automate cab updates for your project.
-The `publish-container` workflow builds and pushes the image on every push to your default branch (tagged `latest`) and on semantically versioned tags (tagged with the version; this is where `tbump` is quite useful).
+The `publish-container` workflow builds each commit's image under its derived tag (`<version>-<hash>`, from `hip-cargo-plugins image-reference`) when it is missing, on every push to your default branch and on semantically versioned tags (this is where `tbump` is quite useful).
+It moves `latest` to the default branch's tip, and adds the version (`X.Y.Z` and `X.Y`) at a release.
 Pull requests build nothing.
 Once a PR is merged, the `update-cabs` workflow regenerates cab definitions with the `latest` image tag, resets the `CONTAINER_IMAGE` tag in `_container_image.py` to `latest`, and pushes both.
 
 #### Developer workflow for image tags
 
-Feature branches normally leave the tag alone.
-If you want users to test a feature branch with only the lightweight install, set the tag to the branch name with slashes replaced by dashes and build that image on demand:
-
-```python
-# In src/<package>/_container_image.py (branch feat/x):
-CONTAINER_IMAGE = "ghcr.io/user/repo:feat-x"
-```
+Feature branches leave the tag alone; coding agents should never change it.
+Each commit names its own image in `src/<package>/cabs/image-version.yml`, which hip-cargo-plugins writes when the project is installed and whenever HEAD moves, and which git ignores.
+To build the image of a feature branch, or of any commit, start the workflow by hand:
 
 ```bash
-gh workflow run publish-container.yml --ref feat/x
+gh workflow run publish-container.yml --ref feat/x                 # the branch's tip
+gh workflow run publish-container.yml -f commit=<full commit hash>  # any commit
 ```
 
-This is a manual, maintainer-only step; coding agents should never change the tag.
-You do not need to reset the tag before merging — the `update-cabs` workflow sets it back to `latest` on merge to `main`.
+For an image of every pushed commit, change the workflow's `branches: [main]` to `branches: ['**']`.
 During releases, `tbump` updates the tag to the semantic version (e.g. `0.1.8`) via its before-commit hooks.
 
 ### 3. Build and Push the Container Image Manually
@@ -631,7 +629,8 @@ This project uses:
 git clone https://github.com/landmanbester/hip-cargo.git
 cd hip-cargo
 
-# Install dependencies with development tools
+# Install dependencies with development tools. This also writes the image version file
+# and adds hip-cargo-plugins' git hooks, which keep it current as HEAD moves.
 uv sync --group dev --group test
 
 # Install pre-commit hooks (recommended) — both the default pre-commit hook
