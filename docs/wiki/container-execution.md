@@ -3,8 +3,8 @@ type: reference
 title: Container execution and image lifecycle
 description: The _container_image.py contract, derived tags and publish-container, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
-timestamp: 2026-12-10
-last_verified_commit: 337056c
+timestamp: 2026-12-11
+last_verified_commit: 47069fc
 ---
 
 # Container execution and image lifecycle

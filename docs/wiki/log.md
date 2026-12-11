@@ -2,13 +2,13 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-10
-last_verified_commit: 337056c
+timestamp: 2026-12-11
+last_verified_commit: 47069fc
 ---
 
 # Wiki changelog
 
-## 2026-12-10 — `container-execution.md`: derived tags (verified at `337056c`)
+## 2026-12-10 — `container-execution.md`: derived tags (verified at `47069fc`)
 
 - hip-cargo and the template build with hip-cargo-plugins' `image-version`
   hook, pinned by git URL while the plugin is private. It writes the
