@@ -23,11 +23,6 @@ generate:
         write_parent: true
       info:
         Directory where generated cab definitions will be saved.
-    image:
-      dtype: str
-      default: ghcr.io/landmanbester/hip-cargo:latest
-      info:
-        Name of container image to place in cab definitions.
 
   steps:
     test-cab:
@@ -35,4 +30,3 @@ generate:
       params:
         module: =recipe.module
         output_dir: =recipe.output_dir
-        image: =recipe.image

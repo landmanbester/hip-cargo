@@ -14,7 +14,8 @@ Two properties, asserted separately so a failure says which direction broke:
 
 * the cab we generate from a shipped CLI module still *means* the same as the
   shipped cab (compared as parsed YAML — text-level churn from an emitter
-  improvement is fine, a changed value is not);
+  improvement is fine, a changed value is not). Until a package migrates to the
+  image version file, its image is left out of the comparison;
 * the CLI module we generate from a shipped cab is byte-identical to the
   shipped one, which is what the downstream's own round-trip test asserts.
 """
@@ -26,7 +27,7 @@ import yaml
 
 from hip_cargo.core.generate_cabs import generate_cabs
 from hip_cargo.core.generate_function import generate_function
-from tests.downstream import cli_modules, image_from_cabs, load_manifest, prepare
+from tests.downstream import cli_modules, copy_without_legacy_image_module, load_manifest, prepare, strip_image
 
 if not os.environ.get("HIP_CARGO_DOWNSTREAM"):
     pytest.skip(
@@ -61,17 +62,21 @@ CASES = _discover()
 @pytest.mark.integration
 @pytest.mark.parametrize("found,module", CASES)
 def test_the_shipped_cab_is_what_we_would_generate(found, module, tmp_path):
-    """A released package's cab must still be the one this hip-cargo emits."""
-    generate_cabs(
-        [found.cli_dir / f"{module}.py"],
-        output_dir=tmp_path,
-        image=image_from_cabs(found.cabs_dir),
-    )
+    """A released package's cab must still be the one this hip-cargo emits.
+
+    generate-cabs refuses a package that still ships ``_container_image.py``, so one that hasn't
+    migrated is generated from a copy without it, and compared without the image, which migrating
+    changes. hip-cargo's own tests cover the include form. A migrated package is compared in full.
+    """
+    cli_dir = found.cli_dir if found.migrated else copy_without_legacy_image_module(found, tmp_path / "sdist")
+    generate_cabs([cli_dir / f"{module}.py"], output_dir=tmp_path / "cabs")
 
     with open(found.cabs_dir / f"{module}.yml") as f:
         shipped = yaml.safe_load(f)
-    with open(tmp_path / f"{module}.yml") as f:
+    with open(tmp_path / "cabs" / f"{module}.yml") as f:
         generated = yaml.safe_load(f)
+    if not found.migrated:
+        shipped, generated = strip_image(shipped), strip_image(generated)
 
     assert generated == shipped
 

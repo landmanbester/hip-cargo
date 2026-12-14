@@ -6,10 +6,10 @@ on:
       - 'v*'
 
 jobs:
-  # ci.yml runs on pull requests only, so the tbump release commit (cabs,
-  # _container_image.py, uv.lock and the changelog, pushed straight to the
-  # default branch) has never been tested. Publishing is gated on lint and on
-  # the test suite at the newest Python.
+  # ci.yml runs on pull requests only, so the tbump release commit (the
+  # version, uv.lock and the changelog, pushed straight to the default branch)
+  # has never been tested. Publishing is gated on lint and on the test suite at
+  # the newest Python.
   quality:
     name: Code Quality
     runs-on: ubuntu-latest

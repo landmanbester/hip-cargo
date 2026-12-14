@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from hip_cargo.utils.config import get_container_image
+from hip_cargo.utils.config import IMAGE_VERSION_FILE_IN_PACKAGE, get_image_key
 from hip_cargo.utils.introspector import format_info_fields, param_spec_to_cab_input, parse_module
 from hip_cargo.utils.spec import CommandSpec
 
@@ -12,20 +12,23 @@ from hip_cargo.utils.spec import CommandSpec
 # YAML dumper would split long lines and lose the comment.
 YAML_MAX_WIDTH = 10000
 
+# Every cab takes its image from the image version file beside it, which hip-cargo-plugins
+# writes, so stimela and the container fallback read the same file. (.) is the cab's own folder.
+IMAGE_VERSION_INCLUDE = f"(.){IMAGE_VERSION_FILE_IN_PACKAGE.name}"
 
-def generate_cabs(module: list[Path], image: str | None = None, output_dir: Path | None = None) -> None:
+
+def generate_cabs(module: list[Path], output_dir: Path | None = None) -> None:
     """Generate Stimela cab definitions from Python modules.
 
     Args:
         module: List of Python module paths (e.g., "package/cli/command.py").
             Supports glob wildcards in filenames.
-        image: Full container image name (with tag) to set in cab definitions.
-            If None, resolved from the package's _container_image module.
         output_dir: Directory where YAML cab files should be written.
             If None, prints to stdout.
 
     Raises:
-        RuntimeError: If module paths are invalid or don't follow expected layout.
+        RuntimeError: If module paths are invalid or don't follow expected layout, or if a module's
+            package still has the legacy ``_container_image.py``.
     """
     # glob if wildcard in module
     modlist = []
@@ -43,19 +46,7 @@ def generate_cabs(module: list[Path], image: str | None = None, output_dir: Path
                 raise RuntimeError(f"No module file found at {modpath}")
             modlist.append(modpath)
 
-    # Resolve image from installed package metadata when not explicitly provided.
-    # Derive distribution name from module path: src/<package>/cli/module.py
-    # The first component after src/ is the Python import name.
-    if image is None:
-        first_mod = modlist[0]
-        parts = first_mod.parts
-        try:
-            src_idx = parts.index("src")
-            import_name = parts[src_idx + 1]
-            dist_name = import_name.replace("_", "-")
-            image = get_container_image(dist_name)
-        except (ValueError, IndexError):
-            pass
+    _refuse_legacy_image_module(modlist)
 
     # User feedback
     for mod in modlist:
@@ -66,7 +57,7 @@ def generate_cabs(module: list[Path], image: str | None = None, output_dir: Path
         module_spec = parse_module(module_path)
 
         for command in module_spec.commands:
-            cab_def = _command_spec_to_cab_def(command, image)
+            cab_def = _command_spec_to_cab_def(command)
 
             yaml_content = yaml.safe_dump(
                 cab_def,
@@ -101,11 +92,49 @@ def generate_cabs(module: list[Path], image: str | None = None, output_dir: Path
                 print(yaml_content_formatted)
 
 
-def _command_spec_to_cab_def(command: CommandSpec, image: str | None) -> dict:
+def _refuse_legacy_image_module(modules: list[Path]) -> None:
+    """Refuse a package that still names its image in ``_container_image.py``, with the steps to migrate.
+
+    Its cabs would take their image from the image version file and its container fallback from
+    the legacy constant, so the two could run different images. The file is only looked for, never
+    imported.
+
+    Raises:
+        RuntimeError: If the package of any module has ``_container_image.py``.
+    """
+    for module_path in modules:
+        parts = module_path.parts
+        # A module outside the src layout gets the layout error when its cab is built.
+        if "src" not in parts[:-1]:
+            continue
+        src_index = parts.index("src")
+        package = parts[src_index + 1]
+        legacy_module = Path(*parts[: src_index + 2]) / "_container_image.py"
+        if legacy_module.is_file():
+            raise RuntimeError(
+                f"{legacy_module} still names the package's image, but cabs now take theirs from the "
+                f"image version file, {Path('src', package, IMAGE_VERSION_FILE_IN_PACKAGE)}, which hip-cargo-plugins "
+                "writes, and the container fallback reads it too. Migrate the package first:\n"
+                "  1. Adopt hip-cargo-plugins: build with hatchling, add the plugin to build-system.requires "
+                "and the dev group, set registry and image-sources under "
+                "[tool.hatch.build.hooks.image-version], add the image version file to .gitignore, and add "
+                "ARG HIP_CARGO_PLUGINS_SKIP_IMAGE_VERSION_FILE=1 to the Dockerfile's install stage.\n"
+                f"  2. Move GPU and RUN_ARGS_* to src/{package}/_fallback_container.py.\n"
+                f"  3. Delete {legacy_module}.\n"
+                '  4. Raise requires-python to ">=3.11".\n'
+                "  5. Update tbump.toml, keeping only its changelog and uv lock steps, and the workflows: "
+                "delete update-cabs.yml, take the derived-tag publish-container.yml from the template, and "
+                "add the template ci.yml's cab check.\n"
+                "  6. Regenerate the cabs.\n"
+                "The migration section of hip-cargo's docs/wiki/container-execution.md has the details."
+            )
+
+
+def _command_spec_to_cab_def(command: CommandSpec) -> dict:
     """Render a :class:`CommandSpec` into the dict shape expected by ``yaml.safe_dump``.
 
     Encapsulates all cab-YAML-specific shaping: command-path derivation, output
-    handling, the image override, input-vs-output disambiguation, and the
+    handling, the include form's image, input-vs-output disambiguation, and the
     final ``inputs``/``outputs`` ordering.
     """
     cab_body: dict = {"flavour": "python"}
@@ -149,8 +178,8 @@ def _command_spec_to_cab_def(command: CommandSpec, image: str | None) -> dict:
             outputs[decorator_name] = kwargs
     cab_body["outputs"] = outputs
 
-    if image is not None:
-        cab_body["image"] = image
+    package = rel_parts[0]
+    cab_body["image"] = {"_use": get_image_key(package)}
 
     cab_body["inputs"] = {}
     for param_spec in command.params:
@@ -164,4 +193,4 @@ def _command_spec_to_cab_def(command: CommandSpec, image: str | None) -> dict:
     # Move outputs to the end of the dict (insertion-order matters for YAML).
     cab_body["outputs"] = cab_body.pop("outputs")
 
-    return {"cabs": {command.name: cab_body}}
+    return {"_include": [IMAGE_VERSION_INCLUDE], "cabs": {command.name: cab_body}}

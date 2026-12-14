@@ -105,9 +105,10 @@ This prints instructions for:
 1. Creating a GitHub repository (with `gh` CLI)
 2. Setting up PyPI trusted publishing (OIDC, no API keys needed)
 3. Creating a GitHub environment for publishing
-4. Creating a GitHub App for automated cab update commits
-5. Configuring branch protection with the App in the bypass list
-6. Making your first release with `tbump`
+4. Configuring branch protection
+5. Making your first release with `tbump`
+
+It also explains how the project's container image is named and built, and what to do when an image is missing.
 
 Once setup is complete, you can delete the onboard command and start adding your own commands following the same pattern.
 
@@ -143,14 +144,14 @@ hip-cargo/
 │   └── workflows
 │       ├── ci.yml
 │       ├── publish-container.yml
-│       ├── publish.yml
-│       └── update-cabs.yml
+│       └── publish.yml
 ├── src
 │   └── hip_cargo
 │       ├── cabs                 # Generated cab definitions (YAML)
 │       │   ├── __init__.py
 │       │   ├── generate_cabs.yml
-│       │   └── generate_function.yml
+│       │   ├── generate_function.yml
+│       │   └── image-version.yml    # Names the image; written by hip-cargo-plugins, ignored by git
 │       ├── cli                  # Lightweight CLI wrappers
 │       │   ├── __init__.py
 │       │   ├── generate_cabs.py
@@ -165,7 +166,7 @@ hip-cargo/
 │       └── utils                # Shared utilities
 │           ├── __init__.py
 │           ├── cab_to_function.py
-│           ├── config.py        # Utility to get container from project metadata
+│           ├── config.py        # Reads the image version file and the fallback settings
 │           ├── decorators.py
 │           ├── introspector.py
 │           └── types.py         # File/Directory/MS/URI, ListInt/ListFloat/ListStr NewTypes + parsers
@@ -206,13 +207,25 @@ Add a `Dockerfile` at the root of your repository. For example, see [`Dockerfile
 
 You can automate cab generation using pre-commit hooks.
 See [`.pre-commit-config.yaml`](./pre-commit-config.yaml) for an example. This calls `generate-cabs` directly to regenerate cab YAML for all commands in your CLI module.
-The container image is read from `_container_image.py` in the package source directory, which serves as the single source of truth. The tag is `latest` on the default branch and a semantic version after a `tbump` release. The CLI source files are never modified during cab generation — only the YAML cab files are updated.
+The CLI source files are never modified during cab generation — only the YAML cab files are updated.
+CI reruns the same hook and fails a pull request whose cabs don't match its CLI, printing the command that fixes them (`uv run pre-commit run generate-cabs --all-files`).
 
-You should be able to reuse the GitHub action for `hip-cargo` in `.github/workflows/update-cabs.yml` to automate cab updates for your project.
-The `publish-container` workflow builds each commit's image under its derived tag (`<version>-<hash>`, from `hip-cargo-plugins image-reference`) when it is missing, on every push to your default branch and on semantically versioned tags (this is where `tbump` is quite useful).
+Every cab takes its image from the image version file, `src/<package>/cabs/image-version.yml`, which [hip-cargo-plugins](https://github.com/JSKenyon/hip-cargo-plugins) writes and git ignores:
+
+```yaml
+_include:
+  - (.)image-version.yml
+cabs:
+  mycab:
+    image:
+      _use: vars.mypkg.image
+```
+
+The file names `<registry>/<name>:<version>-<hash>`, where the hash covers the files the image is built from, so each commit names the image built from its own sources.
+The container fallback reads the same file, so `stimela` and the fallback always run the same image.
+The `publish-container` workflow builds each commit's image under that tag (from `hip-cargo-plugins image-reference`) when it is missing, on every push to your default branch and on semantically versioned tags (this is where `tbump` is quite useful).
 It moves `latest` to the default branch's tip, and adds the version (`X.Y.Z` and `X.Y`) at a release.
 Pull requests build nothing.
-Once a PR is merged, the `update-cabs` workflow regenerates cab definitions with the `latest` image tag, resets the `CONTAINER_IMAGE` tag in `_container_image.py` to `latest`, and pushes both.
 
 #### Developer workflow for image tags
 
@@ -226,7 +239,19 @@ gh workflow run publish-container.yml -f commit=<full commit hash>  # any commit
 ```
 
 For an image of every pushed commit, change the workflow's `branches: [main]` to `branches: ['**']`.
-During releases, `tbump` updates the tag to the semantic version (e.g. `0.1.8`) via its before-commit hooks.
+A run whose image nobody built fails at the pull, naming the image; either command above builds it.
+For the CLI fallback only, you can also build it locally from the checkout, then run with that `--backend`:
+
+```bash
+hip-cargo-plugins build-context | docker build --tag "$(hip-cargo-plugins image-reference)" -
+```
+
+The file is rewritten at every commit, checkout, merge and rebase, but not by `git reset`, `git am` or the `--abort` of a rebase, cherry-pick or revert, which leave it naming the image of where HEAD was.
+`git clean -fdX` and `git stash --all` delete it.
+Either way, `hip-cargo-plugins git-hook`, run from the checkout, writes it again.
+
+Packages made before hip-cargo 0.6.0 name their image in `_container_image.py`, which `generate-cabs` refuses, listing the steps to migrate (see [the wiki](docs/wiki/container-execution.md#migrating-a-package-to-060)).
+Their released versions keep working: the container fallback still reads their `CONTAINER_IMAGE`.
 
 ### 3. Build and Push the Container Image Manually
 
@@ -306,7 +331,8 @@ _include:
   - (mypackage.cabs)cab_name.yml
 ```
 
-`stimela` will automatically pull the matching version based on the cab configuration.
+`stimela` will automatically pull the image the installed package's image version file names.
+A cab file includes the image version file itself, but a recipe that includes a single section of one (`cab_name.yml::cabs.cab_name`) must include `(mypackage.cabs)image-version.yml` too, since a section include leaves the file's `vars` behind.
 You could optionally provide `stimela` recipes inside your project (see `src/hip_cargo/recipes`, for example).
 If the lightweight version if the package is installed it should be possible to run these recipes directly using the syntax
 
@@ -426,7 +452,7 @@ Both commands consume one shared intermediate representation (`hip_cargo.utils.s
 
 When a hip-cargo package is installed in lightweight mode (without heavy dependencies like NumPy, JAX, or Dask), CLI commands automatically fall back to running inside a container. This means users can run commands without installing the full dependency stack — they just need a container runtime.
 
-The fallback is transparent. Before any work, a pre-flight reads the package metadata: every requirement of the `full` extra must be installed (a version `pyproject.toml` excludes only warns), and at least one must apply to this Python and platform. Then the core module is imported. If both succeed, the command runs natively. If either (or the remote-URI check, which imports any fsspec backend in use) fails with `ImportError`, the same CLI command is re-executed inside the container with `--backend native` to force native execution (avoiding infinite recursion). The container image is resolved from `_container_image.py` in the package source directory. An `ImportError` raised while the command is running is a real error and propagates; it does not trigger the fallback.
+The fallback is transparent. Before any work, a pre-flight reads the package metadata: every requirement of the `full` extra must be installed (a version `pyproject.toml` excludes only warns), and at least one must apply to this Python and platform. Then the core module is imported. If both succeed, the command runs natively. If either (or the remote-URI check, which imports any fsspec backend in use) fails with `ImportError`, the same CLI command is re-executed inside the container with `--backend native` to force native execution (avoiding infinite recursion). The container image is the one the package's image version file names, the same as its cabs. An `ImportError` raised while the command is running is a real error and propagates; it does not trigger the fallback.
 
 A dependency that only some options need can live in its own extra. Declare it on those parameters, and the pre-flight checks it only when the option is set:
 
@@ -453,7 +479,7 @@ Volume mounts are resolved automatically from the function's type hints:
 
 GPU-based packages can have the host GPU attached automatically on the
 container-fallback path. A package opts in by declaring constants in its
-`_container_image.py`, alongside `CONTAINER_IMAGE`:
+`_fallback_container.py` (`src/<package>/_fallback_container.py`):
 
 ```python
 GPU = True                  # True | False | "auto" | a device spec ("device=0,1")
@@ -485,7 +511,7 @@ Override per invocation with environment variables (no flag, no cab change):
 - `HIP_CARGO_RUN_ARGS` — extra args appended to whichever backend is active
   (shell-split).
 
-These constants live only in `_container_image.py` — they are deliberately kept
+These constants live only in `_fallback_container.py` — they are deliberately kept
 out of the generated cab YAML, since Stimela manages its own container
 execution.
 
@@ -559,7 +585,7 @@ paths keep their existing mount-driven semantics.
 - Project scaffolding with `hip-cargo init` including CI/CD, containerisation, and onboarding
 - Container fallback execution with automatic volume mount resolution from type hints
 - Support for apptainer, singularity, docker, and podman backends
-- Runtime image resolution from the package's `_container_image.py` module — no CWD dependency, single source of truth
+- One image per commit, named in the package's image version file, shared by its cabs and its container fallback
 
 ## Quirks
 
@@ -731,7 +757,7 @@ git commit -m "fix(runner): resolve volume mount for symlinked paths"
    git checkout -b your-feature-name
    ```
 
-2. **Leave the container image tag alone.** The maintainer builds feature-branch images on demand when needed (see [Developer workflow for image tags](#developer-workflow-for-image-tags)).
+2. **Leave the container image alone.** Never edit the image version file or a cab's `image:`. The maintainer builds feature-branch images on demand when needed (see [Developer workflow for image tags](#developer-workflow-for-image-tags)).
 
 3. **Make your changes** and ensure tests pass:
    ```bash
@@ -752,7 +778,8 @@ git commit -m "fix(runner): resolve volume mount for symlinked paths"
    git push origin your-feature-name
    ```
 
-The GitHub actions workflow automates containerisation by pushing container images to the GitHub Container Registry. Once the PR is merged, they also sync the name of container image corresponding to the branch (i.e. tagged with `:latest`).
+CI fails a pull request whose cabs don't match its CLI; run `uv run pre-commit run generate-cabs --all-files` and commit the result.
+Once the PR is merged, the `publish-container` workflow builds the merge commit's image if its image sources changed, and moves `:latest` to it.
 
 ## License
 

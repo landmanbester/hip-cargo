@@ -34,10 +34,10 @@ against.
 
 ## Container Image Tag
 
-**Never change the container image tag** (`CONTAINER_IMAGE` in
-`src/hip_cargo/_container_image.py`, or the `image:` line in `cabs/*.yml`),
-and never edit or commit the image version file (`cabs/image-version.yml`),
-which hip-cargo-plugins writes — see `.claude/rules/architecture.md` §4.
+**Never change the container image tag.** Never edit or commit the image
+version file (`cabs/image-version.yml`), which hip-cargo-plugins writes, and
+never hand-edit a cab's `image:`, which generate-cabs writes — see
+`.claude/rules/architecture.md` §4.
 
 ## Mandatory Development Workflow
 
@@ -53,10 +53,10 @@ uv run ruff format . && uv run ruff check . --fix
 hip-cargo/
 ├── src/hip_cargo/
 │   ├── __init__.py           # Exports decorators, list types, and parsers
-│   ├── _container_image.py   # Container image URL + optional GPU/RUN_ARGS_* (single source of truth)
 │   ├── cabs/                 # Generated cab definitions (YAML)
 │   │   ├── __init__.py
-│   │   ├── image-version.yml # Written by hip-cargo-plugins; git ignores it
+│   │   ├── cabs.yml          # Aggregate of the cabs below; includes image-version.yml itself
+│   │   ├── image-version.yml # Written by hip-cargo-plugins; git ignores it; names the image
 │   │   ├── generate_cabs.yml
 │   │   ├── generate_function.yml
 │   │   ├── generate_schemas.yml
@@ -90,7 +90,7 @@ hip-cargo/
 │   └── utils/                # Shared utilities
 │       ├── __init__.py
 │       ├── cab_to_function.py   # Generate function from cab YAML
-│       ├── config.py            # Container image URL + GPU/RUN_ARGS readers from _container_image.py
+│       ├── config.py            # Image reader (image-version.yml) + GPU/RUN_ARGS readers (_fallback_container.py)
 │       ├── decorators.py        # @stimela_cab, @stimela_output
 │       ├── extras.py            # Extras pre-flight: is pkg[extra] installed? (metadata only)
 │       ├── introspector.py      # Extract metadata from functions

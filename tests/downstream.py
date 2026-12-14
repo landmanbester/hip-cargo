@@ -15,13 +15,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import tarfile
 import tomllib
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-
-import yaml
 
 MANIFEST = Path(__file__).parent / "downstream.toml"
 PYPI_JSON = "https://pypi.org/pypi/{name}/json"
@@ -44,6 +43,8 @@ class SdistLayout:
     cli_dir: Path
     cabs_dir: Path
     pyproject: Path | None
+    # False while the package still ships _container_image.py, whose image its cabs name literally.
+    migrated: bool
 
 
 def load_manifest(path: Path = MANIFEST) -> list[Package]:
@@ -104,6 +105,7 @@ def layout(root: Path) -> SdistLayout | None:
                 cli_dir=cli_dir,
                 cabs_dir=cabs_dir,
                 pyproject=pyproject if pyproject.is_file() else None,
+                migrated=not (pkg_dir / "_container_image.py").is_file(),
             )
     return None
 
@@ -123,25 +125,31 @@ def cli_modules(found: SdistLayout) -> list[str]:
     )
 
 
-def image_from_cabs(cabs_dir: Path) -> str | None:
-    """Container image declared by the shipped cabs, if any.
+def copy_without_legacy_image_module(found: SdistLayout, destination: Path) -> Path:
+    """Copy the package to ``destination/src/<pkg>``, leaving out ``_container_image.py``.
 
-    ``generate_cabs`` resolves this from installed distribution metadata, which
-    is unavailable here — nothing is installed — so the harness passes it
-    explicitly. Reading it back out of the shipped cabs is deliberate: it
-    neutralises the field. Whether a released package's ``image:`` agrees with
-    its own ``_container_image.py`` is that package's business, checked by its
-    own round-trip suite; a disagreement must not fail a harness that is asking
-    whether *hip-cargo* still round-trips it.
+    generate-cabs refuses a package that has it, so a package that hasn't migrated is generated
+    from this copy. The unpacked sdist is the cache, so it is never changed.
+
+    Returns:
+        The copy's ``cli`` directory.
     """
-    for cab_file in sorted(cabs_dir.glob("*.yml")):
-        with open(cab_file) as f:
-            data = yaml.safe_load(f) or {}
-        for cab_def in (data.get("cabs") or {}).values():
-            image = cab_def.get("image")
-            if image:
-                return image
-    return None
+    package_copy = destination / "src" / found.import_name
+    shutil.copytree(found.cli_dir.parent, package_copy, ignore=shutil.ignore_patterns("_container_image.py"))
+    return package_copy / "cli"
+
+
+def strip_image(cab_data: dict) -> dict:
+    """A cab file's data without its image: the top-level ``_include`` and every cab's ``image``.
+
+    A package that hasn't migrated names its image literally, where this hip-cargo writes the
+    include form, so only the rest of its cabs can be compared until it migrates.
+    """
+    stripped = {key: value for key, value in cab_data.items() if key != "_include"}
+    stripped["cabs"] = {
+        name: {key: value for key, value in cab.items() if key != "image"} for name, cab in cab_data["cabs"].items()
+    }
+    return stripped
 
 
 def resolve_version(package: Package) -> str:

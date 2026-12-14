@@ -7,7 +7,6 @@ also covers inline-comment preservation (``# noqa: E501`` comments only reach
 the regenerated source by way of the cab YAML) and help-string spacing.
 """
 
-import ast
 from pathlib import Path
 
 import pytest
@@ -20,22 +19,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 CLI_DIR = REPO_ROOT / "src" / "hip_cargo" / "cli"
 CABS_DIR = REPO_ROOT / "src" / "hip_cargo" / "cabs"
-CONTAINER_IMAGE_PY = REPO_ROOT / "src" / "hip_cargo" / "_container_image.py"
 
 
 def _cli_modules() -> list[Path]:
     """Every CLI module, excluding __init__ and private helpers."""
     return sorted(path for path in CLI_DIR.glob("*.py") if not path.stem.startswith("_"))
-
-
-def _container_image() -> str | None:
-    """CONTAINER_IMAGE, read from the source file rather than imported."""
-    for node in ast.parse(CONTAINER_IMAGE_PY.read_text()).body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "CONTAINER_IMAGE" for target in node.targets
-        ):
-            return ast.literal_eval(node.value)
-    return None
 
 
 COMMANDS = [path.stem for path in _cli_modules() if (CABS_DIR / f"{path.stem}.yml").is_file()]
@@ -64,7 +52,7 @@ def test_every_generated_cab_has_a_cli_module() -> None:
 @pytest.mark.parametrize("command", COMMANDS)
 def test_the_committed_cab_is_what_generate_cabs_emits(command: str, tmp_path: Path) -> None:
     """Forward direction: cli/<command>.py -> cabs/<command>.yml."""
-    generate_cabs([CLI_DIR / f"{command}.py"], output_dir=tmp_path, image=_container_image())
+    generate_cabs([CLI_DIR / f"{command}.py"], output_dir=tmp_path)
 
     committed = yaml.safe_load((CABS_DIR / f"{command}.yml").read_text())
     regenerated = yaml.safe_load((tmp_path / f"{command}.yml").read_text())
@@ -98,7 +86,7 @@ def test_roundtrip_preserves_import_wrapping(tmp_path: Path) -> None:
     cli_module = Path("tests/fixtures/src/fixture_pkg/cli/wrap_demo.py")
     cab_dir = tmp_path / "cabs"
     cab_dir.mkdir()
-    generate_cabs([cli_module], output_dir=cab_dir, image="ghcr.io/example/fixture-pkg:latest")
+    generate_cabs([cli_module], output_dir=cab_dir)
 
     generated_file = tmp_path / "wrap_demo.py"
     generate_function(cab_dir / "wrap_demo.yml", output_file=generated_file, config_file=Path("pyproject.toml"))

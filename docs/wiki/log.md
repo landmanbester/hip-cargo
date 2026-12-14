@@ -2,11 +2,27 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-11
-last_verified_commit: 47069fc
+timestamp: 2026-12-14
+last_verified_commit: 875ad89
 ---
 
 # Wiki changelog
+
+## 2026-12-14 — `container-execution.md`: the image version file (verified at `875ad89`)
+
+- The cabs take their image from the image version file through the include
+  form, and the container fallback reads the same file. The page documents
+  the file's contract, the reader (with the legacy `CONTAINER_IMAGE` read for
+  released packages), the stale-file gaps and their fixes, a missing image,
+  and the migration to 0.6.0. `utils/config.py` owns the file's place and key,
+  and a file without them raises `ValueError`.
+- `GPU` and `RUN_ARGS_*` move to `_fallback_container.py`.
+- `update-cabs`, its App and tbump's image steps are gone; CI's Code Quality
+  job checks the cabs match the CLI instead.
+- A section selector leaves `vars` behind, so the aggregate `cabs.yml`
+  includes the image version file itself.
+- `cli-dialect.md`: the scaffolded round-trip test no longer reads an image.
+  `index.md`: the page's summary and the release-mechanics pointer.
 
 ## 2026-12-10 — `container-execution.md`: derived tags (verified at `47069fc`)
 

@@ -8,7 +8,7 @@ Read this when editing `src/<PACKAGE_NAME>/**` files.
 <PROJECT_NAME>/
 ├── src/<PACKAGE_NAME>/
 │   ├── __init__.py
-│   ├── _container_image.py    # CONTAINER_IMAGE — single source of truth for the image tag
+│   ├── _fallback_container.py # Optional GPU / RUN_ARGS_* for the container fallback
 │   ├── cli/                   # Lightweight Typer wrappers. THIS is what generate-cabs parses.
 │   │   ├── __init__.py        # Builds the Typer `app` and registers subcommands
 │   │   └── onboard.py         # One file per subcommand (delete onboard once setup is done)
@@ -17,20 +17,19 @@ Read this when editing `src/<PACKAGE_NAME>/**` files.
 │   │   └── onboard.py         # Mirrors cli/onboard.py — same function name, no decorators
 │   └── cabs/                  # AUTO-GENERATED Stimela YAMLs. Do NOT hand-edit.
 │       ├── __init__.py
-│       ├── image-version.yml  # Written by hip-cargo-plugins; git ignores it
+│       ├── image-version.yml  # Names the image; written by hip-cargo-plugins; git ignores it
 │       └── onboard.yml
 ├── tests/
 │   ├── test_install.py
 │   └── test_roundtrip.py      # Guards the CLI → cab → CLI round-trip
-├── Dockerfile                 # Builds the image referenced by _container_image.py
+├── Dockerfile                 # Builds the image named in cabs/image-version.yml
 ├── pyproject.toml
-├── tbump.toml                 # Release tooling — updates _container_image.py + cabs
+├── tbump.toml                 # Release tooling — bumps the version and updates uv.lock
 ├── .pre-commit-config.yaml    # Runs generate-cabs on every commit
 └── .github/workflows/
     ├── ci.yml
     ├── publish.yml             # PyPI on tag push
-    ├── publish-container.yml   # multi-arch ghcr.io image on tag + push to <DEFAULT_BRANCH> + dispatch
-    └── update-cabs.yml         # Regenerates cabs on merge to <DEFAULT_BRANCH>
+    └── publish-container.yml   # multi-arch ghcr.io image on tag + push to <DEFAULT_BRANCH> + dispatch
 ```
 
 ### Role of each directory
@@ -156,38 +155,43 @@ execution on its own side and doesn't need them.
 
 ### Image resolution
 
-The image tag is owned by `src/<PACKAGE_NAME>/_container_image.py`:
+Each commit names its own image. hip-cargo-plugins' `image-version` build hook
+writes the image version file, `src/<PACKAGE_NAME>/cabs/image-version.yml`,
+which git ignores, naming `<registry>/<name>:<version>-<hash>`, where the hash
+covers the image sources set in `pyproject.toml` (the Dockerfile and what it
+copies). An install writes the file, and the plugin's git hooks rewrite it
+whenever HEAD moves. Every cab includes it (`_include: [(.)image-version.yml]`
+and `image: {_use: vars.<PACKAGE_NAME>.image}`), and the container fallback
+reads it, so Stimela and the fallback run the same image.
 
-```python
-CONTAINER_IMAGE = "<REGISTRY>/<PROJECT_NAME>:latest"
-```
+**Agents never change the image tag.** Never edit or commit the image version
+file, and never hand-edit a cab's `image:`; the plugin and generate-cabs write
+them.
 
-**Agents never change the image tag.** Do not edit `CONTAINER_IMAGE` or the
-`image:` line in `cabs/*.yml`; the workflow and tbump below set them. Never
-edit or commit the image version file either. The tag is set by:
-
-1. **Merge to `<DEFAULT_BRANCH>`:** The `update-cabs.yml` workflow resets the
-   tag to `latest` and regenerates cabs in a `[skip checks]` commit.
-2. **Releases:** `tbump <version>` rewrites the tag to the semantic version and
-   regenerates cabs as a `before_commit` hook.
-
-Each commit also names its own image. hip-cargo-plugins' `image-version` build
-hook writes `src/<PACKAGE_NAME>/cabs/image-version.yml`, which git ignores,
-naming `<registry>/<name>:<version>-<hash>`, where the hash covers the image
-sources set in `pyproject.toml` (the Dockerfile and what it copies). An install
-writes the file, and the plugin's git hooks rewrite it whenever HEAD moves.
-`publish-container.yml` builds a commit's image under that tag when it is
+`publish-container.yml` builds a commit's image under its tag when it is
 missing, on pushes to `<DEFAULT_BRANCH>`, on release tags, and on request for
 any commit (`gh workflow run publish-container.yml --ref <branch>`, or
 `-f commit=<full hash>`). It moves `:latest` to `<DEFAULT_BRANCH>`'s tip and
-adds `:X.Y.Z` and `:X.Y` at a release, so the tags above keep naming the right
-images. For an image of every pushed commit, change the workflow's
-`branches: [<DEFAULT_BRANCH>]` to `['**']`.
+adds `:X.Y.Z` and `:X.Y` at a release. For an image of every pushed commit,
+change the workflow's `branches: [<DEFAULT_BRANCH>]` to `['**']`.
+
+**If the file is missing or stale.** No git hook fires on `git reset`,
+`git am`, `git update-ref` or the `--abort`s, so the file can name the
+previous commit's image until the next commit or checkout; `git clean -fdX`
+and `git stash --all` delete it, and the cabs then fail to load. The container
+fallback's error prints the commands that write it again, run from the
+checkout: `hip-cargo-plugins git-hook` when the dev group is installed, else
+`uv sync --reinstall-package <PROJECT_NAME>`, or `pip install --no-deps -e .`.
+
+**If the image is not found** (nobody built that commit's image): build it in
+CI with `gh workflow run publish-container.yml -f commit=<full hash>`, which
+serves every backend, or, for the CLI fallback only, locally with
+`hip-cargo-plugins build-context | docker build --tag "$(hip-cargo-plugins image-reference)" -`
+(or `podman build`), then run with that `--backend`.
 
 ### GPU passthrough & extra run-args
 
-For a GPU image, declare it in `src/<PACKAGE_NAME>/_container_image.py` alongside
-`CONTAINER_IMAGE`:
+For a GPU image, declare it in `src/<PACKAGE_NAME>/_fallback_container.py`:
 
 ```python
 GPU = True                  # True | False | "auto" | a device spec ("device=0,1")
@@ -200,7 +204,7 @@ apptainer/singularity) and appends the matching `RUN_ARGS_*` verbatim. `"auto"`
 only requests a GPU when one is detected (and, for docker/podman, the NVIDIA
 Container Toolkit is present). Override per-invocation with `HIP_CARGO_GPUS`
 (e.g. `HIP_CARGO_GPUS=none`) and `HIP_CARGO_RUN_ARGS`. These constants live only
-in `_container_image.py` — they are deliberately kept out of the cab YAML, since
+in `_fallback_container.py` — they are deliberately kept out of the cab YAML, since
 Stimela manages its own container execution. Explicit device specs (e.g. `device=0,1`) target docker and apptainer/singularity; on podman prefer `True`/`"auto"`/`"all"` since CDI uses a different device grammar.
 
 ### Remote URIs (S3 / GCS / Azure)
@@ -237,25 +241,18 @@ make `core/` go through the `UPath` it receives (`.open()`, `.read_bytes()`,
 **The `src/<PACKAGE_NAME>/cabs/*.yml` files are generated artefacts. Never edit
 them by hand and never run `hip-cargo generate-cabs` manually.**
 
-Three automated paths keep them in sync with `cli/*.py`:
+The **pre-commit hook** (`.pre-commit-config.yaml`) keeps them in sync with
+`cli/*.py`: on every commit, it runs `hip-cargo generate-cabs --module
+src/<PACKAGE_NAME>/cli/*.py --output-dir src/<PACKAGE_NAME>/cabs`. If it
+modifies files, pre-commit will "fail" the commit — re-run
+`git add -u && git commit` to include the updates.
 
-1. **Pre-commit hook** (`.pre-commit-config.yaml`): on every commit, runs
-   `hip-cargo generate-cabs --module src/<PACKAGE_NAME>/cli/*.py --output-dir
-   src/<PACKAGE_NAME>/cabs`. If it modifies files, pre-commit will "fail" the
-   commit — re-run `git add -u && git commit` to include the updates.
-2. **`update-cabs.yml` workflow**: on merge to `<DEFAULT_BRANCH>`, resets the
-   container tag to `latest` and regenerates cabs in a `[skip checks]` commit.
-3. **`tbump`**: on release, rewrites the container tag to the version and
-   regenerates cabs.
+Nothing regenerates them after a merge or at a release, so CI's Code Quality
+job reruns the same hook and fails a PR whose cabs don't match its CLI,
+printing the fix (`uv run pre-commit run generate-cabs --all-files`).
 
-If you ever see a cab YAML in a diff that wasn't generated by one of these
-three paths, that's a bug — revert it and edit the corresponding `cli/*.py`
-instead.
-
-> **Heads-up:** `generate-cabs` resolves the `image:` field from the *installed*
-> package metadata. Activate the project venv (so `<PACKAGE_NAME>` is importable)
-> before committing — otherwise the regenerated cab is written without an
-> `image:` field.
+If you ever see a cab YAML in a diff that the hook didn't generate, that's a
+bug — revert it and edit the corresponding `cli/*.py` instead.
 
 ### How CLI source maps to cab YAML
 

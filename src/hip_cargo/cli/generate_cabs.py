@@ -27,13 +27,6 @@ def generate_cabs(
             rich_help_panel="Inputs",
         ),
     ],
-    image: Annotated[
-        str | None,
-        typer.Option(
-            help="Name of container image.",
-            rich_help_panel="Inputs",
-        ),
-    ] = None,
     output_dir: Annotated[
         Directory | None,
         typer.Option(
@@ -66,7 +59,6 @@ def generate_cabs(
     """
     params = dict(
         module=module,
-        image=image,
         output_dir=output_dir,
     )
 

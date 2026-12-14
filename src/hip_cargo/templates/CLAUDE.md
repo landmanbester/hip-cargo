@@ -21,10 +21,11 @@ disclosure. Read the relevant file before editing the matching files.*
 | `.claude/rules/python-standards.md` | any `**/*.py` — type hints, lazy imports, Typer syntax, hip-cargo types. |
 | `.claude/rules/testing-and-ci.md` | `tests/**` or `.github/workflows/**` — round-trip tests, dev workflow, commits. |
 
-**Never change the container image tag** (`CONTAINER_IMAGE` in
-`src/<PACKAGE_NAME>/_container_image.py`, or the `image:` line in `cabs/*.yml`),
-and never edit or commit the image version file (`cabs/image-version.yml`),
-which hip-cargo-plugins writes — see `.claude/rules/architecture.md`.
+**Never change the container image tag.** Never edit or commit the image
+version file (`cabs/image-version.yml`), which hip-cargo-plugins writes, and
+never hand-edit a cab's `image:`, which generate-cabs writes — see
+`.claude/rules/architecture.md`. The container fallback's `GPU` and
+`RUN_ARGS_*` settings live in `src/<PACKAGE_NAME>/_fallback_container.py`.
 
 ---
 

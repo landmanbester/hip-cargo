@@ -16,7 +16,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "src" / "hip_cargo" / "templates"
 
-WORKFLOWS = ["ci.yml", "publish.yml", "publish-container.yml", "update-cabs.yml"]
+WORKFLOWS = ["ci.yml", "publish.yml", "publish-container.yml"]
 
 
 def _uses(path: Path) -> set[str]:
@@ -324,23 +324,50 @@ def test_ci_runs_on_pull_requests_only(ci: Path) -> None:
     triggers = yaml.safe_load(text)[True]
     assert set(triggers) == {"pull_request", "workflow_dispatch"}
     assert "dev-*" in triggers["pull_request"]["branches"]
-    assert "SKIP_CHECKS" not in text, "nothing CI runs on carries [skip checks]; the bot's commit is never tested"
+    assert "SKIP_CHECKS" not in text, "a [skip checks] gate lets a PR report green required checks without running them"
 
 
 @pytest.mark.parametrize(
     "config",
-    [
-        TEMPLATES / "pre-commit-config.yaml",
-        ROOT / ".pre-commit-config.yaml",
-        TEMPLATES / "tbump.toml",
-        ROOT / "tbump.toml",
-    ],
-    ids=lambda p: f"{'template' if TEMPLATES in p.parents else 'own'}-{p.name}",
+    [TEMPLATES / "pre-commit-config.yaml", ROOT / ".pre-commit-config.yaml"],
+    ids=["template", "own"],
 )
 def test_hooks_run_the_locked_hip_cargo(config: Path) -> None:
     """A global or pipx hip-cargo of another version would regenerate the cabs differently."""
     calls = [line for line in config.read_text().splitlines() if "hip-cargo generate-cabs" in line]
     assert calls and all("uv run --no-sync hip-cargo generate-cabs" in line for line in calls), calls
+
+
+def _find_cab_check_step(ci: Path) -> dict:
+    """The Code Quality step that fails a PR whose cabs differ from what the generate-cabs hook writes."""
+    steps = yaml.safe_load(ci.read_text())["jobs"]["quality"]["steps"]
+    (step,) = [step for step in steps if "pre-commit run generate-cabs" in step.get("run", "")]
+    return step
+
+
+@pytest.mark.parametrize(
+    ("ci", "precommit"),
+    [
+        (TEMPLATES / "workflows" / "ci.yml", TEMPLATES / "pre-commit-config.yaml"),
+        (ROOT / ".github" / "workflows" / "ci.yml", ROOT / ".pre-commit-config.yaml"),
+    ],
+    ids=["template", "own"],
+)
+def test_ci_checks_the_cabs_with_the_generate_cabs_hook(ci: Path, precommit: Path) -> None:
+    """CI reruns the hook rather than its own copy of the command, so the two can't drift.
+
+    Nothing regenerates the cabs after a merge, so a commit that skipped the hook must fail here.
+    """
+    hooks = [hook["id"] for repo in yaml.safe_load(precommit.read_text())["repos"] for hook in repo["hooks"]]
+    assert "generate-cabs" in hooks
+    assert "pre-commit run generate-cabs --all-files" in _find_cab_check_step(ci)["run"]
+
+
+def test_ci_cab_check_matches_template() -> None:
+    """hip-cargo's own cab check is the template's."""
+    template = _find_cab_check_step(TEMPLATES / "workflows" / "ci.yml")
+    own = _find_cab_check_step(ROOT / ".github" / "workflows" / "ci.yml")
+    assert template == own
 
 
 @pytest.mark.parametrize(
