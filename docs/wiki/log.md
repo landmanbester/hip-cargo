@@ -3,10 +3,17 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-14
-last_verified_commit: d53e318
+last_verified_commit: 85f243b
 ---
 
 # Wiki changelog
+
+## 2026-12-14 — `container-execution.md`: the wrapper's missing-image error (verified at `85f243b`)
+
+- A generated wrapper whose command's package isn't installed raises
+  `RuntimeError` saying so, in place of the old "No Container URL" text.
+- The migration section says to regenerate the CLIs, since every generated
+  wrapper changes.
 
 ## 2026-12-14 — `container-execution.md`: the image version file (verified at `d53e318`)
 

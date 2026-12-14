@@ -80,13 +80,13 @@ def generate_cabs(
             generate_cabs_core(**params)
             return
 
-    # Resolve container image from installed package metadata
+    # Resolve the container image.
     from hip_cargo.utils.config import get_container_image  # noqa: E402
     from hip_cargo.utils.runner import run_in_container  # noqa: E402
 
     image = get_container_image("hip-cargo")
     if image is None:
-        raise RuntimeError("No Container URL in hip-cargo metadata.")
+        raise RuntimeError("hip-cargo is not installed, so its container image is unknown.")
 
     run_in_container(
         generate_cabs,

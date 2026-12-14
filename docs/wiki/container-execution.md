@@ -4,7 +4,7 @@ title: Container execution and image lifecycle
 description: The image version file contract, derived tags and publish-container, the stale-file gaps and a missing image, migrating to 0.6.0, the container fallback runner, GPU passthrough and per-backend run-args.
 tags: [containers, runner, gpu, releases]
 timestamp: 2026-12-14
-last_verified_commit: d53e318
+last_verified_commit: 85f243b
 ---
 
 # Container execution and image lifecycle
@@ -93,7 +93,8 @@ wrappers rely on:
    assume an editable install from a checkout, the only install that can lack
    the file, and the error says so.
 
-It returns None only for a package that isn't installed.
+It returns None only for a package that isn't installed, and a generated
+wrapper then raises `RuntimeError` saying so.
 
 **The container fallback's settings.** `GPU` and `RUN_ARGS_<RUNTIME>` live in
 an optional `src/<pkg>/_fallback_container.py`, which `init` scaffolds with
@@ -204,6 +205,12 @@ looks for the file and never imports it) and lists these steps:
 6. **Regenerate the cabs** (`uv run pre-commit run generate-cabs --all-files`).
    A hand-written aggregate cab file gets its own `_include` of the image
    version file.
+
+The message leaves one step out: 0.6.0 also changes two lines of every
+generated wrapper, so regenerate each CLI module from its cab
+(`hip-cargo generate-function --cab-file src/<pkg>/cabs/<cmd>.yml
+--output-file src/<pkg>/cli/<cmd>.py --config-file pyproject.toml`). Until
+then, the package's round-trip test fails.
 
 `uv sync` then writes the file and adds the git hooks. A package's released
 versions keep working without migrating, through the reader's legacy read.

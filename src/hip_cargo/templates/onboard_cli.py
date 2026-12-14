@@ -51,13 +51,13 @@ def onboard(
             onboard_core(**params)
             return
 
-    # Resolve container image from installed package metadata
+    # Resolve the container image.
     from hip_cargo.utils.config import get_container_image  # noqa: E402
     from hip_cargo.utils.runner import run_in_container  # noqa: E402
 
     image = get_container_image("<PROJECT_NAME>")
     if image is None:
-        raise RuntimeError("No Container URL in <PROJECT_NAME> metadata.")
+        raise RuntimeError("<PROJECT_NAME> is not installed, so its container image is unknown.")
 
     run_in_container(
         onboard,

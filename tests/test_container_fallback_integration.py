@@ -4,6 +4,7 @@ Tests the full flow: cab YAML with image → generate function → verify genera
 compiles and the fallback pattern works correctly when dependencies are missing.
 """
 
+import re
 import sys
 import tempfile
 import warnings
@@ -97,6 +98,15 @@ def _write_cab_without_image(cab_dir: Path) -> Path:
     with open(cab_file, "w") as f:
         yaml.safe_dump(cab, f, sort_keys=False)
     return cab_file
+
+
+def _load_generated(cab_file: Path, tmp_path: Path) -> Callable[..., None]:
+    """Generate the CLI module for ``cab_file`` and return its function."""
+    output_file = tmp_path / f"{cab_file.stem}.py"
+    generate_function(cab_file, output_file=output_file)
+    namespace: dict[str, Any] = {}
+    exec(compile(output_file.read_text(), str(output_file), "exec"), namespace)
+    return namespace[cab_file.stem]
 
 
 class TestGeneratedFallbackCodeStructure:
@@ -280,41 +290,14 @@ class TestFallbackExecutionPath:
                 )
 
     @pytest.mark.integration
-    def test_no_container_url_raises_runtime_error(self):
-        """When get_container_image returns None, should raise RuntimeError."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmpdir = Path(tmpdir)
-            cab_file = _write_cab_with_image(tmpdir)
-            output_file = tmpdir / "process_data.py"
-            generate_function(cab_file, output_file=output_file)
+    def test_uninstalled_package_raises_runtime_error(self, tmp_path: Path) -> None:
+        """With the command's package not installed, the wrapper finds no image and says why."""
+        func = _load_generated(_write_cab_with_image(tmp_path), tmp_path)
 
-            code = output_file.read_text()
-
-            namespace = {}
-            exec(compile(code, str(output_file), "exec"), namespace)
-            func = namespace["process_data"]
-
-            mock_get_image = MagicMock(return_value=None)
-
-            with (
-                _without_full_install(),
-                patch("hip_cargo.utils.config.get_container_image", mock_get_image),
-                pytest.raises(RuntimeError, match="No Container URL"),
-            ):
-                func(
-                    input_ms=Path("/data/input.ms"),
-                    backend="auto",
-                    always_pull_images=False,
-                )
-
-
-def _load_generated(cab_file: Path, tmp_path: Path) -> Callable[..., None]:
-    """Generate the CLI module for ``cab_file`` and return its function."""
-    output_file = tmp_path / f"{cab_file.stem}.py"
-    generate_function(cab_file, output_file=output_file)
-    namespace: dict[str, Any] = {}
-    exec(compile(output_file.read_text(), str(output_file), "exec"), namespace)
-    return namespace[cab_file.stem]
+        # A container backend skips the native attempt, so nothing else fails first.
+        message = "my-pkg is not installed, so its container image is unknown."
+        with pytest.raises(RuntimeError, match=f"^{re.escape(message)}$"):
+            func(input_ms=Path("/data/input.ms"), backend="docker", always_pull_images=False)
 
 
 def _core_module(core: MagicMock, name: str = "process_data") -> dict[str, MagicMock]:
