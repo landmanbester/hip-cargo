@@ -3,8 +3,8 @@ type: reference
 title: The CLI dialect
 description: Which typer constructs a CLI module may use, why the set is closed, and where the parser enforces it.
 tags: [generate-cabs, generate-function, typer, introspector, round-trip]
-timestamp: 2026-12-11
-last_verified_commit: 875ad89
+timestamp: 2026-12-14
+last_verified_commit: d53e318
 ---
 
 # The CLI dialect

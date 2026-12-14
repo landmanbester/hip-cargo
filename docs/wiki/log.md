@@ -3,12 +3,12 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-14
-last_verified_commit: 875ad89
+last_verified_commit: d53e318
 ---
 
 # Wiki changelog
 
-## 2026-12-14 — `container-execution.md`: the image version file (verified at `875ad89`)
+## 2026-12-14 — `container-execution.md`: the image version file (verified at `d53e318`)
 
 - The cabs take their image from the image version file through the include
   form, and the container fallback reads the same file. The page documents
