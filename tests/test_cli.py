@@ -1,5 +1,6 @@
 """Test CLI functionality."""
 
+import re
 import tempfile
 from pathlib import Path
 
@@ -75,5 +76,7 @@ class TestCLI:
             ],
         )
         assert result.exit_code != 0
-        assert "No such option: --image" in result.output
+        # On GitHub Actions typer colours its output, and the colour codes split the option's name.
+        output = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+        assert "No such option: --image" in output
         assert not list(tmp_path.glob("*.yml"))
