@@ -48,6 +48,7 @@ Thumbs.db
 
 # AI
 .claude-work/
+.codex/
 
 # Per-developer agent setup. The shared guide is AGENTS.md (+ .agents/).
 /CLAUDE.md
