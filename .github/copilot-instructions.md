@@ -146,7 +146,7 @@ uv run ruff check . --fix
 - `src/hip_cargo/utils/config.py`: Reads `[tool.hip-cargo].image` from nearest `pyproject.toml`
 - `src/hip_cargo/core/generate_cabs.py`: Core cab generation logic (skips `skip: True` params, resolves image from pyproject.toml)
 - `src/hip_cargo/core/generate_function.py`: Generates Python CLI functions from cab YAML (emits `backend`, `always_pull_images` when image present)
-- `CLAUDE.md`: Extended philosophy and anti-patterns
+- `AGENTS.md`: Extended philosophy and anti-patterns
 
 ## What NOT to Do
 
@@ -173,4 +173,4 @@ The image is `CONTAINER_IMAGE` in `src/hip_cargo/_container_image.py`, read at r
 4. Will this add dependencies?
 5. Is this simple enough for the maintainer's taste?
 
-When in doubt, consult `CLAUDE.md` for extended guidance and [The Twelve-Factor App](https://12factor.net/) for architectural decisions.
+When in doubt, consult `AGENTS.md` for extended guidance and [The Twelve-Factor App](https://12factor.net/) for architectural decisions.
