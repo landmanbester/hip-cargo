@@ -20,7 +20,7 @@ repo — do not cite them.
 **Verification contract:** every page's frontmatter carries
 `last_verified_commit` — the commit its claims were last checked against.
 To assess staleness: `git diff <stamp>..HEAD -- <files the page covers>`.
-Maintenance rule (also in `CLAUDE.md`): if your change invalidates or extends
+Maintenance rule (also in `AGENTS.md`): if your change invalidates or extends
 a page, update the page and refresh its stamp **in the same session**.
 
 ## Pages
@@ -36,6 +36,6 @@ a page, update the page and refresh its stamp **in the same session**.
 ## Not covered here
 
 - **How to edit this codebase** (linting, commit format, test isolation, Typer
-  patterns): `.claude/rules/*.md` — harness instructions, kept separately.
+  patterns): `.agents/rules/*.md` — harness instructions, kept separately.
 - **Release mechanics** (tbump, git-cliff changelog, `update-cabs` workflow):
   summarised in [container-execution.md](container-execution.md) §Image tag lifecycle.
