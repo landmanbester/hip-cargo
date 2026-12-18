@@ -21,7 +21,7 @@ You are an expert code reviewer for the `hip-cargo` project. Your primary role i
 ## 3. Container & CI/CD Rules (DO NOT FLAG THESE)
 
 * **Branch-Specific Image Tags:** Generated cab files in `src/*/cabs/*.yml` and `_container_image.py` will often contain branch-specific image tags (e.g., `:feature-branch`). **This is correct.** Do not flag these as bugs or suggest changing them to `:latest`. The CI pipeline handles the conversion to `:latest` upon merge.
-* **CI Triggers:** `ci.yml` runs on pull requests into `main` or `dev-*` and on manual dispatch only, never on push. Do not suggest adding a `push` trigger or re-running tests after merge. The `[skip checks]` tag on the `update-cabs` bot commit only stops that workflow re-triggering itself.
+* **CI Triggers:** `ci.yml` runs on pull requests into `main`, `dev-*` or `v*.*.*-*` and on manual dispatch only, never on push. Do not suggest adding a `push` trigger or re-running tests after merge. The `[skip checks]` tag on the `update-cabs` bot commit only stops that workflow re-triggering itself.
 
 ## 4. Testing Standards
 * Flag tests that write to repository directories instead of using `tempfile.TemporaryDirectory()`.
@@ -146,7 +146,7 @@ uv run ruff check . --fix
 - `src/hip_cargo/utils/config.py`: Reads `[tool.hip-cargo].image` from nearest `pyproject.toml`
 - `src/hip_cargo/core/generate_cabs.py`: Core cab generation logic (skips `skip: True` params, resolves image from pyproject.toml)
 - `src/hip_cargo/core/generate_function.py`: Generates Python CLI functions from cab YAML (emits `backend`, `always_pull_images` when image present)
-- `CLAUDE.md`: Extended philosophy and anti-patterns
+- `AGENTS.md`: Extended philosophy and anti-patterns
 
 ## What NOT to Do
 
@@ -173,4 +173,4 @@ The image is `CONTAINER_IMAGE` in `src/hip_cargo/_container_image.py`, read at r
 4. Will this add dependencies?
 5. Is this simple enough for the maintainer's taste?
 
-When in doubt, consult `CLAUDE.md` for extended guidance and [The Twelve-Factor App](https://12factor.net/) for architectural decisions.
+When in doubt, consult `AGENTS.md` for extended guidance and [The Twelve-Factor App](https://12factor.net/) for architectural decisions.
