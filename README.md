@@ -246,7 +246,7 @@ For the CLI fallback only, you can also build it locally from the checkout, then
 hip-cargo-plugins build-context | docker build --tag "$(hip-cargo-plugins image-reference)" -
 ```
 
-The file is rewritten at every commit, checkout, merge and rebase, but not by `git reset`, `git am` or the `--abort` of a rebase, cherry-pick or revert, which leave it naming the image of where HEAD was.
+The file is rewritten at every commit and checkout, and at every merge, pull or rebase that changes something, but not by `git reset`, `git am` or the `--abort` of a rebase, cherry-pick or revert, which leave it naming the image of where HEAD was.
 `git clean -fdX` and `git stash --all` delete it.
 Either way, `hip-cargo-plugins git-hook`, run from the checkout, writes it again.
 
