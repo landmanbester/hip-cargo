@@ -65,7 +65,7 @@ def run_in_container(
     cli_args = _build_argv_with_native_backend()
 
     # Resolve GPU passthrough and per-backend extra run-args declared by the
-    # package in its _container_image module, with env overrides.
+    # package in its _fallback_container module, with env overrides.
     import_name = func.__module__.split(".")[0]
     gpu_spec = _resolve_gpu_request(get_container_gpu(import_name), runtime)
     gpu_args, gpu_env = _gpu_args(runtime, gpu_spec)

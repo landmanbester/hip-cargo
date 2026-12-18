@@ -120,7 +120,6 @@ def init(
     _write_template(
         "workflows/publish-container.yml", project_dir / ".github" / "workflows" / "publish-container.yml", subs
     )
-    _write_template("workflows/update-cabs.yml", project_dir / ".github" / "workflows" / "update-cabs.yml", subs)
 
     # CLI __init__.py based on cli_mode
     cli_template = "cli_single.py" if cli_mode == "single" else "cli_multi.py"
@@ -148,9 +147,9 @@ def init(
     _write_file(src_pkg / "core" / "__init__.py", f'"""Core implementations for {project_name}."""\n')
     _write_file(src_pkg / "cabs" / "__init__.py", '"""Generated Stimela cab definitions."""\n')
     _write_file(
-        src_pkg / "_container_image.py",
+        src_pkg / "_fallback_container.py",
         (
-            f'CONTAINER_IMAGE = "{registry}/{project_name}:latest"\n'
+            '"""Settings for the container fallback, which only it reads; they never reach the cabs."""\n'
             "\n"
             "# Optional GPU passthrough for the container-fallback path.\n"
             '# Set GPU = True for a CUDA/GPU image, or "auto" to request a GPU only\n'
@@ -290,8 +289,8 @@ def _write_tbump(target_path: Path, subs: dict[str, str], *, auto_changelog: boo
         )
         # Update the comment to reflect no changelog generation
         content = content.replace(
-            "# Generate changelog, update container image tag, and regenerate cabs with the release version.",
-            "# Update container image tag and regenerate cabs with the release version.",
+            "# Generate the changelog and update uv.lock.",
+            "# Update uv.lock.",
         )
     _write_file(target_path, content)
 

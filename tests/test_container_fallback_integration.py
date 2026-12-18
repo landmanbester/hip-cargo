@@ -308,58 +308,6 @@ class TestFallbackExecutionPath:
                 )
 
 
-class TestGenerateCabsImageResolution:
-    """Test that generate_cabs resolves image from package metadata."""
-
-    @pytest.mark.integration
-    def test_generate_cabs_resolves_image_from_metadata(self):
-        """generate_cabs should resolve image from hip-cargo's own metadata."""
-        from hip_cargo.core.generate_cabs import generate_cabs
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmpdir = Path(tmpdir)
-            cab_dir = tmpdir / "cabs"
-            cab_dir.mkdir()
-
-            cli_module = Path("src/hip_cargo/cli/generate_cabs.py")
-            generate_cabs([cli_module], output_dir=cab_dir)
-
-            cab_file = cab_dir / "generate_cabs.yml"
-            assert cab_file.exists()
-
-            with open(cab_file) as f:
-                data = yaml.safe_load(f)
-
-            cab_def = data["cabs"]["generate_cabs"]
-            # hip-cargo has a Container URL, so image should be present
-            assert "image" in cab_def
-            assert "ghcr.io/" in cab_def["image"]
-
-    @pytest.mark.integration
-    def test_generate_cabs_image_override(self):
-        """--image flag should override resolved image."""
-        from hip_cargo.core.generate_cabs import generate_cabs
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmpdir = Path(tmpdir)
-            cab_dir = tmpdir / "cabs"
-            cab_dir.mkdir()
-
-            cli_module = Path("src/hip_cargo/cli/generate_cabs.py")
-            generate_cabs(
-                [cli_module],
-                output_dir=cab_dir,
-                image="custom.registry.io/team/pkg:v2.0",
-            )
-
-            cab_file = cab_dir / "generate_cabs.yml"
-            with open(cab_file) as f:
-                data = yaml.safe_load(f)
-
-            cab_def = data["cabs"]["generate_cabs"]
-            assert cab_def["image"] == "custom.registry.io/team/pkg:v2.0"
-
-
 def _load_generated(cab_file: Path, tmp_path: Path) -> Callable[..., None]:
     """Generate the CLI module for ``cab_file`` and return its function."""
     output_file = tmp_path / f"{cab_file.stem}.py"

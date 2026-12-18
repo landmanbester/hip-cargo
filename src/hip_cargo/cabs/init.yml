@@ -1,3 +1,5 @@
+_include:
+- (.)image-version.yml
 cabs:
   init:
     flavour: python
@@ -5,7 +7,8 @@ cabs:
     name: init
     info:
       Initialize a new hip-cargo project with scaffolding and Stimela cab support.
-    image: ghcr.io/landmanbester/hip-cargo:latest
+    image:
+      _use: vars.hip_cargo.image
     inputs:
       project-name:
         info:

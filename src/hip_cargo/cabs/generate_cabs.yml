@@ -1,3 +1,5 @@
+_include:
+- (.)image-version.yml
 cabs:
   generate_cabs:
     flavour: python
@@ -5,7 +7,8 @@ cabs:
     name: generate_cabs
     info:
       Generate Stimela cab definition from Python CLI function.
-    image: ghcr.io/landmanbester/hip-cargo:latest
+    image:
+      _use: vars.hip_cargo.image
     inputs:
       module:
         info:
@@ -16,12 +19,6 @@ cabs:
         required: true
         policies:
           positional: true
-        metadata:
-          rich_help_panel: Inputs
-      image:
-        info:
-          Name of container image.
-        dtype: Optional[str]
         metadata:
           rich_help_panel: Inputs
     outputs:

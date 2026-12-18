@@ -21,7 +21,8 @@ You are an expert code reviewer for the `hip-cargo` project. Your primary role i
 ## 3. Container & CI/CD Rules (DO NOT FLAG THESE)
 
 * **The image version file:** `src/*/cabs/image-version.yml` is written by hip-cargo-plugins at install time and whenever HEAD moves, and git ignores it. Do not flag its absence from a PR.
-* **CI Triggers:** `ci.yml` runs on pull requests into `main`, `dev-*` or `v*.*.*-*` and on manual dispatch only, never on push. Do not suggest adding a `push` trigger or re-running tests after merge. The `[skip checks]` tag on the `update-cabs` bot commit only stops that workflow re-triggering itself.
+* **CI Triggers:** `ci.yml` runs on pull requests into `main`, `dev-*` or `v*.*.*-*` and on manual dispatch only, never on push. Do not suggest adding a `push` trigger or re-running tests after merge.
+* **The cab check:** `ci.yml`'s Code Quality job reruns the `generate-cabs` pre-commit hook and fails on any difference, since nothing regenerates the cabs after a merge or at a release. It must stay identical to the template's copy (a drift test checks).
 
 ## 4. Testing Standards
 * Flag tests that write to repository directories instead of using `tempfile.TemporaryDirectory()`.
@@ -143,8 +144,8 @@ uv run ruff check . --fix
 - `src/hip_cargo/utils/introspector.py`: LibCST-based metadata extraction (comment-preserving)
 - `src/hip_cargo/utils/cab_to_function.py`: Reverse generation (YAML → Python), generates try/except fallback body
 - `src/hip_cargo/utils/runner.py`: Container fallback execution (mount resolution, backend detection, command assembly)
-- `src/hip_cargo/utils/config.py`: Reads `[tool.hip-cargo].image` from nearest `pyproject.toml`
-- `src/hip_cargo/core/generate_cabs.py`: Core cab generation logic (skips `skip: True` params, resolves image from pyproject.toml)
+- `src/hip_cargo/utils/config.py`: Reads the installed image version file (or a released package's legacy `CONTAINER_IMAGE`), and `GPU`/`RUN_ARGS_*` from `_fallback_container.py`
+- `src/hip_cargo/core/generate_cabs.py`: Core cab generation logic (skips `skip: True` params, writes every cab in the include form, refuses a package that still has `_container_image.py`)
 - `src/hip_cargo/core/generate_function.py`: Generates Python CLI functions from cab YAML (emits `backend`, `always_pull_images` when image present)
 - `AGENTS.md`: Extended philosophy and anti-patterns
 
@@ -160,10 +161,11 @@ uv run ruff check . --fix
 
 ## Container Workflow
 
-The image is `CONTAINER_IMAGE` in `src/hip_cargo/_container_image.py`, read at runtime by `hip_cargo.utils.config.get_container_image()`. The `@stimela_cab` decorator does **not** contain `image=`.
-- Main branch: `latest` (reset by `update-cabs.yml` on merge)
-- Releases: semantic version, written by `tbump`
-- `publish-container.yml` builds each commit's image under its derived tag (`<version>-<hash>`, from hip-cargo-plugins) when it is missing, moves `:latest` to main's tip and adds `:X.Y.Z` and `:X.Y` at a release. `gh workflow run publish-container.yml --ref <branch>` (or `-f commit=<full hash>`) builds any commit's image. Flag any PR that changes `CONTAINER_IMAGE` or a cab `image:` line.
+The image is named in the image version file, `src/<pkg>/cabs/image-version.yml`, which hip-cargo-plugins writes and git ignores. Every cab includes it (`_include: [(.)image-version.yml]`, `image: {_use: vars.<pkg>.image}`), and `hip_cargo.utils.config.get_container_image()` reads it for the container fallback. The `@stimela_cab` decorator does **not** contain `image=`, and `generate-cabs` has no `--image` option.
+- The tag is derived, `<version>-<hash>`, so each commit names the image built from its own sources. Nothing commits a tag: there is no `latest` reset after a merge, and tbump changes only the version, the changelog and `uv.lock`.
+- `publish-container.yml` builds each commit's image under its derived tag when it is missing, moves `:latest` to main's tip and adds `:X.Y.Z` and `:X.Y` at a release. `gh workflow run publish-container.yml --ref <branch>` (or `-f commit=<full hash>`) builds any commit's image.
+- `GPU` and `RUN_ARGS_*` for the container fallback live in `src/<pkg>/_fallback_container.py`, never in cab YAML.
+- Flag any PR that commits the image version file, hand-edits a cab's `image:`, or adds a `_container_image.py`.
 
 ## Questions Before Implementing
 

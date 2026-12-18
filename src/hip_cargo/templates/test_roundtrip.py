@@ -33,7 +33,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 CLI_DIR = REPO_ROOT / "src" / "<PACKAGE_NAME>" / "cli"
 CABS_DIR = REPO_ROOT / "src" / "<PACKAGE_NAME>" / "cabs"
-CONTAINER_IMAGE_PY = REPO_ROOT / "src" / "<PACKAGE_NAME>" / "_container_image.py"
 
 
 def _cli_modules() -> list[Path]:
@@ -66,26 +65,7 @@ def _commands() -> list[str]:
     return [path.stem for path in _cli_modules() if (CABS_DIR / f"{path.stem}.yml").is_file()]
 
 
-def _container_image() -> str | None:
-    """CONTAINER_IMAGE, read from the source file rather than imported.
-
-    generate-cabs resolves this from installed distribution metadata. Reading
-    the constant instead keeps this suite runnable on a bare checkout, and
-    checks the committed cabs against the real source of truth rather than
-    against themselves.
-    """
-    if not CONTAINER_IMAGE_PY.is_file():
-        return None
-    for node in ast.parse(CONTAINER_IMAGE_PY.read_text()).body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "CONTAINER_IMAGE" for target in node.targets
-        ):
-            return ast.literal_eval(node.value)
-    return None
-
-
 COMMANDS = _commands()
-CONTAINER_IMAGE = _container_image()
 
 
 def test_there_is_at_least_one_command() -> None:
@@ -119,7 +99,7 @@ def test_every_decorated_command_has_a_committed_cab() -> None:
 @pytest.mark.parametrize("command", COMMANDS)
 def test_the_committed_cab_is_what_generate_cabs_emits(command: str, tmp_path: Path) -> None:
     """Forward direction: cli/<command>.py -> cabs/<command>.yml."""
-    generate_cabs([CLI_DIR / f"{command}.py"], output_dir=tmp_path, image=CONTAINER_IMAGE)
+    generate_cabs([CLI_DIR / f"{command}.py"], output_dir=tmp_path)
 
     committed = yaml.safe_load((CABS_DIR / f"{command}.yml").read_text())
     regenerated = yaml.safe_load((tmp_path / f"{command}.yml").read_text())

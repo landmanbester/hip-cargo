@@ -23,9 +23,8 @@ cabs/<cmd>.yml ──(generate-function)──► == cli/<cmd>.py     (byte for 
 Commands are discovered, not listed: a new module under `cli/` is covered with
 no change to the test file, and a `@stimela_cab` command without a committed cab
 fails `test_every_decorated_command_has_a_committed_cab`. Modules whose name
-starts with `_` are skipped. It reads `CONTAINER_IMAGE` from
-`_container_image.py` with `ast` rather than importing the package, so it needs
-no `[full]` install.
+starts with `_` are skipped. It finds them with `ast` rather than importing the
+package, so it needs no `[full]` install.
 
 The same file checks two contracts the round trip cannot see:
 
@@ -114,6 +113,11 @@ image's uv must not lag the uv that writes `uv.lock`, since the build's
   test suite before uploading to PyPI. Its `test` job's Python (`UV_PYTHON`
   and `setup-python`) must equal the newest Python in the `ci.yml` matrix;
   change them together if you cap `requires-python` lower.
+- **CI checks the cabs match the CLI.** Nothing regenerates the cabs after a
+  merge or at a release, so the Code Quality job reruns the `generate-cabs`
+  pre-commit hook and fails a PR whose cabs then differ, printing the fix
+  (`uv run pre-commit run generate-cabs --all-files`). It catches a commit that
+  skipped the hook (`--no-verify`, no pre-commit installed, an edit on GitHub).
 - **Container images are multi-arch:** `publish-container.yml` builds amd64 and
   arm64 on native runners, pushes each by digest, and a `merge` job publishes
   one manifest under the commit's derived tag. A `meta` job works out the image
@@ -134,5 +138,3 @@ image's uv must not lag the uv that writes `uv.lock`, since the build's
 - Use [Conventional Commits](https://www.conventionalcommits.org/):
   `<type>: <description>` (`feat`, `fix`, `refactor`, `perf`, `docs`, `test`,
   `ci`, `deps`, `chore`). Imperative mood, first line under 72 chars.
-- The `update-cabs` bot tags its commit `[skip checks]` so its own push does
-  not re-trigger it; **do not** add that tag to human commits.

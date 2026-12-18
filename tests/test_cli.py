@@ -1,10 +1,10 @@
 """Test CLI functionality."""
 
+import re
 import tempfile
 from pathlib import Path
 
 import pytest
-import yaml
 from typer.testing import CliRunner
 
 from hip_cargo.cli import app
@@ -61,25 +61,22 @@ class TestCLI:
             assert len(cab_files) == 0
 
     @pytest.mark.integration
-    def test_generate_image_override(self, runner):
-        """Test that --image overrides the pyproject.toml-resolved image."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
-            custom_image = "registry.example.com/my-image:v1.2.3"
-            result = runner.invoke(
-                app,
-                [
-                    "generate-cabs",
-                    "--module",
-                    "src/hip_cargo/cli/generate_cabs.py",
-                    "--image",
-                    custom_image,
-                    "--output-dir",
-                    str(output_dir),
-                ],
-            )
-            assert result.exit_code == 0
-            output_file = output_dir / "generate_cabs.yml"
-            assert output_file.exists()
-            cab = yaml.safe_load(output_file.read_text())
-            assert cab["cabs"]["generate_cabs"]["image"] == custom_image
+    def test_generate_cabs_has_no_image_option(self, runner, tmp_path):
+        """Cabs take their image from the image version file, so generate-cabs refuses --image."""
+        result = runner.invoke(
+            app,
+            [
+                "generate-cabs",
+                "--module",
+                "src/hip_cargo/cli/generate_cabs.py",
+                "--image",
+                "registry.example.com/my-image:v1.2.3",
+                "--output-dir",
+                str(tmp_path),
+            ],
+        )
+        assert result.exit_code != 0
+        # On GitHub Actions typer colours its output, and the colour codes split the option's name.
+        output = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+        assert "No such option: --image" in output
+        assert not list(tmp_path.glob("*.yml"))

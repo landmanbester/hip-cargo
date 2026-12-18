@@ -94,6 +94,19 @@ def _read_image_reference(project_dir: Path, pkg: str) -> str:
     return f"{image['registry']}/{image['name']}:{image['version']}"
 
 
+def _run_cab_check(project_dir: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run the Code Quality job's cab check from the scaffold's ci.yml, in the shell GitHub runs it with."""
+    steps = yaml.safe_load((project_dir / ".github/workflows/ci.yml").read_text())["jobs"]["quality"]["steps"]
+    (script,) = [step["run"] for step in steps if "pre-commit run generate-cabs" in step.get("run", "")]
+    return subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+        cwd=project_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+
 @pytest.mark.slow
 def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify that hip-cargo init generates a project that passes ruff and its own suite.
@@ -145,7 +158,6 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
             ".github/workflows/ci.yml",
             ".github/workflows/publish.yml",
             ".github/workflows/publish-container.yml",
-            ".github/workflows/update-cabs.yml",
             ".devcontainer/devcontainer.json",
             f"src/{pkg}/__init__.py",
             f"src/{pkg}/cli/__init__.py",
@@ -153,6 +165,7 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
             f"src/{pkg}/core/__init__.py",
             f"src/{pkg}/core/onboard.py",
             f"src/{pkg}/cabs/__init__.py",
+            f"src/{pkg}/_fallback_container.py",
             "tests/__init__.py",
             "tests/test_install.py",
             "tests/test_roundtrip.py",
@@ -160,15 +173,22 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
         for filepath in expected_files:
             assert (project_dir / filepath).exists(), f"Missing scaffold file: {filepath}"
 
-        # GPU / RUN_ARGS knobs are scaffolded (commented) for discoverability.
-        container_image = (project_dir / f"src/{pkg}/_container_image.py").read_text()
-        assert "# GPU = True" in container_image
-        assert "RUN_ARGS_APPTAINER" in container_image
+        # The image comes from the image version file alone: no legacy module, and no workflow that
+        # commits to the repo.
+        assert not (project_dir / f"src/{pkg}/_container_image.py").exists()
+        assert not (project_dir / ".github/workflows/update-cabs.yml").exists()
+        cab_data = yaml.safe_load((project_dir / f"src/{pkg}/cabs/onboard.yml").read_text())
+        assert cab_data["_include"] == ["(.)image-version.yml"]
+        assert cab_data["cabs"]["onboard"]["image"] == {"_use": f"vars.{pkg}.image"}
 
-        # The owner is lowercased wherever it names an image.
+        # GPU / RUN_ARGS knobs are scaffolded (commented) for discoverability.
+        fallback_container = (project_dir / f"src/{pkg}/_fallback_container.py").read_text()
+        assert "# GPU = True" in fallback_container
+        assert "RUN_ARGS_APPTAINER" in fallback_container
+
+        # The owner is lowercased in the registry, since image names must be lowercase.
         pyproject = tomllib.loads((project_dir / "pyproject.toml").read_text())
         assert pyproject["tool"]["hatch"]["build"]["hooks"]["image-version"]["registry"] == "ghcr.io/testuser"
-        assert 'CONTAINER_IMAGE = "ghcr.io/testuser/test-proj:latest"' in container_image
 
         # init leaves a single commit holding everything, and the image version file, which git
         # ignores, names that commit's image.
@@ -242,6 +262,17 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
         image_reference = _derive_image_reference(project_dir, env)
         assert image_reference != initial_image_reference
         assert _read_image_reference(project_dir, pkg) == image_reference
+
+        # CI's cab check, run as the scaffold's ci.yml ships it, passes on cabs that match the CLI,
+        # and fails, naming the fix, once a help string changes without the cabs being regenerated.
+        # PRE_COMMIT_HOME keeps pre-commit's clones of the hook repos in the temporary folder.
+        cab_check_env = {**env, "PRE_COMMIT_HOME": str(Path(tmpdir) / "pre-commit")}
+        assert _run_cab_check(project_dir, cab_check_env).returncode == 0
+        onboard_cli = project_dir / f"src/{pkg}/cli/onboard.py"
+        onboard_cli.write_text(onboard_cli.read_text().replace('info="Print setup', 'info="Show setup', 1))
+        result = _run_cab_check(project_dir, cab_check_env)
+        assert result.returncode != 0
+        assert "Regenerate them with: uv run pre-commit run generate-cabs --all-files" in result.stdout
 
 
 def _contract_project(tmp_path: Path, core_source: str | None, register: bool) -> Path:

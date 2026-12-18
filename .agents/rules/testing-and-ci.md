@@ -16,7 +16,7 @@ Read this when editing `tests/**/*.py` or `.github/workflows/*.yml` files.
   HIP_CARGO_DOWNSTREAM=1 uv run pytest tests/test_downstream_roundtrip.py
   ```
 
-  Each entry is tested from its **sdist**, not from an install or a clone: the sdist carries `src/<pkg>/cli/`, `src/<pkg>/cabs/` and the `pyproject.toml` whose ruff config decides how regenerated source is formatted, and neither generator imports the package. Downloads are cached under `XDG_CACHE_HOME` (override with `HIP_CARGO_DOWNSTREAM_CACHE`), so only the first run needs the network. Add a package by appending its PyPI name; pin a `version` only to reproduce a failure. A failure here is not automatically a bug — an intended emitter change means the downstream must regenerate after the release — but it must be understood and recorded before merging.
+  Each entry is tested from its **sdist**, not from an install or a clone: the sdist carries `src/<pkg>/cli/`, `src/<pkg>/cabs/` and the `pyproject.toml` whose ruff config decides how regenerated source is formatted, and neither generator imports the package. A package that still ships `_container_image.py` hasn't migrated: the harness runs generate-cabs on a copy without that module (generate-cabs refuses it) and compares the cabs with the image left out, since its shipped cabs name the image literally. Downloads are cached under `XDG_CACHE_HOME` (override with `HIP_CARGO_DOWNSTREAM_CACHE`), so only the first run needs the network. Add a package by appending its PyPI name; pin a `version` only to reproduce a failure. A failure here is not automatically a bug — an intended emitter change means the downstream must regenerate after the release — but it must be understood and recorded before merging.
 
 ## 2. Commit Messages
 * Use [Conventional Commits](https://www.conventionalcommits.org/) format: `<type>: <description>`
@@ -93,7 +93,9 @@ This is mandatory. Do not consider a feature complete until linting passes clean
   together. A merge queue instead needs a `merge_group:` trigger in `ci.yml`.
   The tbump release commit never goes through a PR, so `publish.yml` runs the
   test suite before uploading to PyPI.
-* **`[skip checks]` belongs to the `update-cabs` bot.** Its regenerated-cabs
-  commit carries the tag so that `update-cabs` does not re-trigger on its own
-  push. CI never reads it: no CI run sees that commit, and the bot (a GitHub
-  App) bypasses the branch ruleset. Do not add the tag to human commits.
+* **CI checks the cabs match the CLI.** Nothing regenerates the cabs after a
+  merge or at a release, so `ci.yml`'s Code Quality job (here and in the
+  template, kept equal by a drift test) reruns the `generate-cabs` pre-commit
+  hook, marks new files with `git add --intent-to-add`, and fails the PR on
+  any difference, printing the fix
+  (`uv run pre-commit run generate-cabs --all-files`).

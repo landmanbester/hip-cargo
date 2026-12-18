@@ -15,3 +15,6 @@ name = "meerkat-beams"
 
 [[package]]
 name = "pfb-model-spec"
+
+[[package]]
+name = "smoove"

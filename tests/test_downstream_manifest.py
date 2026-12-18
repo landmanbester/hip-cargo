@@ -14,9 +14,10 @@ from tests.downstream import (
     Package,
     cache_dir,
     cli_modules,
-    image_from_cabs,
+    copy_without_legacy_image_module,
     layout,
     load_manifest,
+    strip_image,
 )
 
 
@@ -129,21 +130,45 @@ def test_cli_modules_only_reports_modules_that_have_a_cab(tmp_path):
 # --- image ------------------------------------------------------------------
 
 
-def test_image_is_read_from_the_shipped_cabs(tmp_path):
-    """generate_cabs needs it explicitly; the dist is not installed."""
-    root = _sdist(tmp_path, "pkg", cli=["grid.py"], cabs=[])
-    (root / "src" / "pkg" / "cabs" / "grid.yml").write_text(
-        "cabs:\n  grid:\n    image: ghcr.io/ratt-ru/pkg:0.1.0\n    inputs: {}\n"
-    )
-
-    assert image_from_cabs(layout(root).cabs_dir) == "ghcr.io/ratt-ru/pkg:0.1.0"
-
-
-def test_image_is_none_when_no_cab_declares_one(tmp_path):
-    """A package with no container image is legitimate."""
+def test_a_package_that_ships_the_legacy_image_module_has_not_migrated(tmp_path):
+    """Its cabs name the image literally, so the harness compares them without it."""
     root = _sdist(tmp_path, "pkg", cli=["grid.py"], cabs=["grid.yml"])
+    assert layout(root).migrated
 
-    assert image_from_cabs(layout(root).cabs_dir) is None
+    (root / "src" / "pkg" / "_container_image.py").write_text('CONTAINER_IMAGE = "ghcr.io/ratt-ru/pkg:0.1.0"\n')
+    assert not layout(root).migrated
+
+
+def test_the_copy_for_generate_cabs_leaves_out_the_legacy_image_module(tmp_path):
+    """generate-cabs refuses the module; the cached sdist must keep it for the next run."""
+    root = _sdist(tmp_path, "pkg", cli=["grid.py"], cabs=["grid.yml"])
+    legacy_module = root / "src" / "pkg" / "_container_image.py"
+    legacy_module.write_text('CONTAINER_IMAGE = "ghcr.io/ratt-ru/pkg:0.1.0"\n')
+
+    cli_dir = copy_without_legacy_image_module(layout(root), tmp_path / "copy")
+
+    assert cli_dir == tmp_path / "copy" / "src" / "pkg" / "cli"
+    assert (cli_dir / "grid.py").is_file()
+    assert not (cli_dir.parent / "_container_image.py").exists()
+    assert legacy_module.is_file()
+
+
+def test_strip_image_keeps_every_other_field():
+    """Both the include form and a literal image go, from the top level and from every cab."""
+    cab_data = {
+        "_include": ["(.)image-version.yml"],
+        "cabs": {
+            "grid": {"command": "pkg.core.grid.grid", "image": {"_use": "vars.pkg.image"}, "inputs": {}},
+            "degrid": {"command": "pkg.core.degrid.degrid", "image": "ghcr.io/ratt-ru/pkg:0.1.0"},
+        },
+    }
+
+    assert strip_image(cab_data) == {
+        "cabs": {
+            "grid": {"command": "pkg.core.grid.grid", "inputs": {}},
+            "degrid": {"command": "pkg.core.degrid.degrid"},
+        },
+    }
 
 
 # --- cache ------------------------------------------------------------------

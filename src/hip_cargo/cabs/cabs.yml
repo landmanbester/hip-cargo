@@ -1,3 +1,9 @@
+# This file is managed by hand, so it includes the image version file itself: a cab section
+# included on its own (file.yml::cabs.x) leaves the generated file's include behind. Needed until
+# cabs carry their own image.
+_include:
+  - (.)image-version.yml
+
 cabs:
   hip.genfunc:
     _include: generate_function.yml::cabs.generate_function
