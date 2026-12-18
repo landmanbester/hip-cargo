@@ -3,12 +3,12 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-18
-last_verified_commit: 1c3f5fb
+last_verified_commit: 672699a
 ---
 
 # Wiki changelog
 
-## 2026-12-18 — `container-execution.md`: the plugin tracks its main branch (verified at `1c3f5fb`)
+## 2026-12-18 — `container-execution.md`: the plugin tracks its main branch (verified at `672699a`)
 
 - While it is private, hip-cargo-plugins is installed from its main branch in
   hip-cargo and the template, rather than pinned to a commit. `uv.lock` records
