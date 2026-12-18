@@ -1287,7 +1287,7 @@ provides-extras = ["s3", "gcs", "azure", "all"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "hip-cargo-plugins", git = "https://github.com/JSKenyon/hip-cargo-plugins?rev=50b4e2e0a87a60b35b8bad7721cff89792d1483c" },
+    { name = "hip-cargo-plugins", git = "https://github.com/JSKenyon/hip-cargo-plugins?rev=main" },
     { name = "ipdb" },
     { name = "pre-commit", specifier = ">=4.0.0" },
     { name = "tbump", specifier = ">=6.11.0" },
@@ -1301,7 +1301,7 @@ test = [
 [[package]]
 name = "hip-cargo-plugins"
 version = "0.1.0"
-source = { git = "https://github.com/JSKenyon/hip-cargo-plugins?rev=50b4e2e0a87a60b35b8bad7721cff89792d1483c#50b4e2e0a87a60b35b8bad7721cff89792d1483c" }
+source = { git = "https://github.com/JSKenyon/hip-cargo-plugins?rev=main#684943124b358aa347cd13da15c9918e0cc3e906" }
 
 [[package]]
 name = "identify"

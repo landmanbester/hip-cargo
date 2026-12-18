@@ -8,6 +8,12 @@ last_verified_commit: d53e318
 
 # Wiki changelog
 
+## 2026-12-18 — `container-execution.md`: the plugin tracks its main branch (verified at `672699a`)
+
+- While it is private, hip-cargo-plugins is installed from its main branch in
+  hip-cargo and the template, rather than pinned to a commit. `uv.lock` records
+  the dev group's commit; the build requirements are not locked.
+
 ## 2026-12-14 — `container-execution.md`: the image version file (verified at `d53e318`)
 
 - The cabs take their image from the image version file through the include

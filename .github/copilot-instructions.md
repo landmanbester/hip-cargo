@@ -21,7 +21,7 @@ You are an expert code reviewer for the `hip-cargo` project. Your primary role i
 ## 3. Container & CI/CD Rules (DO NOT FLAG THESE)
 
 * **The image version file:** `src/*/cabs/image-version.yml` is written by hip-cargo-plugins at install time and whenever HEAD moves, and git ignores it. Do not flag its absence from a PR.
-* **CI Triggers:** `ci.yml` runs on pull requests into `main` or `dev-*` and on manual dispatch only, never on push. Do not suggest adding a `push` trigger or re-running tests after merge.
+* **CI Triggers:** `ci.yml` runs on pull requests into `main`, `dev-*` or `v*.*.*-*` and on manual dispatch only, never on push. Do not suggest adding a `push` trigger or re-running tests after merge.
 * **The cab check:** `ci.yml`'s Code Quality job reruns the `generate-cabs` pre-commit hook and fails on any difference, since nothing regenerates the cabs after a merge or at a release. It must stay identical to the template's copy (a drift test checks).
 
 ## 4. Testing Standards
@@ -147,7 +147,7 @@ uv run ruff check . --fix
 - `src/hip_cargo/utils/config.py`: Reads the installed image version file (or a released package's legacy `CONTAINER_IMAGE`), and `GPU`/`RUN_ARGS_*` from `_fallback_container.py`
 - `src/hip_cargo/core/generate_cabs.py`: Core cab generation logic (skips `skip: True` params, writes every cab in the include form, refuses a package that still has `_container_image.py`)
 - `src/hip_cargo/core/generate_function.py`: Generates Python CLI functions from cab YAML (emits `backend`, `always_pull_images` when image present)
-- `CLAUDE.md`: Extended philosophy and anti-patterns
+- `AGENTS.md`: Extended philosophy and anti-patterns
 
 ## What NOT to Do
 
@@ -175,4 +175,4 @@ The image is named in the image version file, `src/<pkg>/cabs/image-version.yml`
 4. Will this add dependencies?
 5. Is this simple enough for the maintainer's taste?
 
-When in doubt, consult `CLAUDE.md` for extended guidance and [The Twelve-Factor App](https://12factor.net/) for architectural decisions.
+When in doubt, consult `AGENTS.md` for extended guidance and [The Twelve-Factor App](https://12factor.net/) for architectural decisions.

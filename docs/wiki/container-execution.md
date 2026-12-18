@@ -269,8 +269,11 @@ branch filled in):
   an old commit never moves `:latest`. A commit from before the plugin fails
   with a clear message. There is no `:<branch>` tag.
 
-**While hip-cargo-plugins is private** it is pinned by git URL at a commit, in
-the build requirements and the dev group of hip-cargo and the template.
+**While hip-cargo-plugins is private** it is installed by git URL from its main
+branch, in the build requirements and the dev group of hip-cargo and the
+template, since the two are developed together. `uv.lock` records the commit
+the dev group resolved to, but the build requirements are not locked, so a
+build can take a newer plugin commit than the dev group has.
 hip-cargo's own `ci.yml` and `publish.yml` run a step before
 each `uv sync` or `uv build` that points the plugin's URL at the read-only
 token in the `HIP_CARGO_PLUGINS_SECRET` secret
