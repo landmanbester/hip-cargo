@@ -3,8 +3,8 @@ type: reference
 title: Container execution and image lifecycle
 description: The image version file contract, derived tags and publish-container, the stale-file gaps and a missing image, migrating to 0.6.0, the container fallback runner, GPU passthrough and per-backend run-args.
 tags: [containers, runner, gpu, releases]
-timestamp: 2026-12-14
-last_verified_commit: d53e318
+timestamp: 2026-12-18
+last_verified_commit: cec0f3f
 ---
 
 # Container execution and image lifecycle
@@ -136,8 +136,9 @@ image's own install skips it, but nothing in the image reads it.
 - **Stale, silently:** no plugin hook fires on `git reset`, `git am`,
   `git update-ref` on the current branch, or the `--abort` of a rebase,
   cherry-pick or revert. The file keeps naming the image of where HEAD was,
-  and stimela and the fallback quietly run it, until the next commit,
-  checkout, merge or rebase. A hand edit lasts as long.
+  and stimela and the fallback quietly run it, until the next commit or
+  checkout, or the next merge, pull or rebase that changes something: one
+  that changes nothing fires no hook. A hand edit lasts as long.
 - **Missing, loudly:** `git clean -fdX` and `git stash --all` delete it. The
   cabs fail to load, and the reader raises.
 
