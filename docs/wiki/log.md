@@ -3,10 +3,18 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-10
-last_verified_commit: 05d2d79
+last_verified_commit: 32b9eac
 ---
 
 # Wiki changelog
+
+## 2026-12-10 — `container-execution.md`: hatchling build backend (verified at `32b9eac`)
+
+- hip-cargo and the template build with hatchling 1.27 or later (the first to
+  write the PEP 639 license fields), uncapped, so a uv bump no longer has a
+  `uv_build` cap to raise.
+- Both sdists are restricted to `src/` plus the files hatchling always adds,
+  so they hold what `uv_build`'s did, plus `.gitignore`.
 
 ## 2026-12-10 — `container-execution.md`: Python 3.11 floor (verified at `05d2d79`)
 
