@@ -2,8 +2,8 @@
 type: index
 title: hip-cargo LLM wiki
 description: Progressive-disclosure listing of the in-repo knowledge bundle.
-timestamp: 2026-12-11
-last_verified_commit: 47069fc
+timestamp: 2026-12-18
+last_verified_commit: 1c3f5fb
 ---
 
 # hip-cargo LLM wiki

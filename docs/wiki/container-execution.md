@@ -3,8 +3,8 @@ type: reference
 title: Container execution and image lifecycle
 description: The _container_image.py contract, derived tags and publish-container, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
-timestamp: 2026-12-11
-last_verified_commit: 47069fc
+timestamp: 2026-12-18
+last_verified_commit: 1c3f5fb
 ---
 
 # Container execution and image lifecycle
@@ -112,8 +112,11 @@ branch filled in):
   with a clear message. There is no `:<branch>` tag, so a tag set by hand in
   `_container_image.py` names an image that nothing builds.
 
-**While hip-cargo-plugins is private** it is pinned by git URL at a commit, in
-the build requirements and the dev group of hip-cargo and the template.
+**While hip-cargo-plugins is private** it is installed by git URL from its main
+branch, in the build requirements and the dev group of hip-cargo and the
+template, since the two are developed together. `uv.lock` records the commit
+the dev group resolved to, but the build requirements are not locked, so a
+build can take a newer plugin commit than the dev group has.
 hip-cargo's own `ci.yml`, `publish.yml` and `update-cabs.yml` run a step before
 each `uv sync` or `uv build` that points the plugin's URL at the read-only
 token in the `HIP_CARGO_PLUGINS_SECRET` secret

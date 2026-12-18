@@ -52,8 +52,9 @@ hip-cargo = "hip_cargo.cli:app"
 requires = [
     # hatchling 1.27 is the first to write the PEP 639 license fields (License-Expression, License-File).
     "hatchling>=1.27.0",
-    # The image-version build hook. It is pinned to a commit while it is private and not on PyPI.
-    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@50b4e2e0a87a60b35b8bad7721cff89792d1483c",
+    # The image-version build hook. Until it is on PyPI it tracks the plugin's main branch, since
+    # the two packages are developed together.
+    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@main",
 ]
 build-backend = "hatchling.build"
 
@@ -115,7 +116,7 @@ dev = [
     "pre-commit>=4.0.0",
     "ipdb",
     # The plugin's commands (image-reference, build-context, git-hook), for developers and CI.
-    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@50b4e2e0a87a60b35b8bad7721cff89792d1483c",
+    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@main",
 ]
 test = [
     "git-cliff>=2.12",
