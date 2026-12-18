@@ -2,8 +2,8 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-14
-last_verified_commit: a5830be
+timestamp: 2026-12-18
+last_verified_commit: 9d4d63e
 ---
 
 # Wiki changelog
