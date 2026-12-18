@@ -40,14 +40,27 @@ Repository = "<GITHUB_URL>"
 "<CLI_COMMAND>" = "<PACKAGE_NAME>.cli:app"
 
 [build-system]
-# hatchling 1.27 is the first to write the PEP 639 license fields (License-Expression, License-File).
-requires = ["hatchling>=1.27.0"]
+requires = [
+    # hatchling 1.27 is the first to write the PEP 639 license fields (License-Expression, License-File).
+    "hatchling>=1.27.0",
+    # The image-version build hook. Until it is on PyPI it tracks the plugin's main branch, since
+    # the two packages are developed together.
+    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@main",
+]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.sdist]
 # hatchling's default sdist holds every file git doesn't ignore. This keeps it to the package,
 # plus the pyproject.toml, readme, license and .gitignore that hatchling always adds.
 only-include = ["src"]
+
+# hip-cargo-plugins writes the image version file, src/<PACKAGE_NAME>/cabs/image-version.yml, which
+# names the image built from the commit at HEAD. Git ignores it.
+[tool.hatch.build.hooks.image-version]
+# In lowercase, as image names must be. The image is <registry>/<project name>:<derived tag>.
+registry = "<REGISTRY>"
+# The files the image is built from, which its tag hashes: the Dockerfile and what it copies.
+image-sources = ["Dockerfile", "LICENSE", "README.md", "pyproject.toml", "src", "uv.lock"]
 
 [tool.ruff]
 line-length = 120
@@ -87,6 +100,8 @@ dev = [
     "ruff>=0.9.0",
     "tbump>=6.11.0",
     "pre-commit>=4.0.0",
+    # The plugin's commands (image-reference, build-context, git-hook), for developers and CI.
+    "hip-cargo-plugins @ git+https://github.com/JSKenyon/hip-cargo-plugins@main",
 ]
 test = [
     "pytest>=8.0.0",

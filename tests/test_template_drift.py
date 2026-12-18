@@ -117,6 +117,36 @@ def test_publish_container_never_runs_on_pull_requests():
     assert "workflow_dispatch" in triggers
 
 
+def test_publish_container_groups_runs_by_commit() -> None:
+    """A release commit's branch and tag runs share a group, so they build one image between them.
+
+    Keyed on the ref, they would sit in two groups and each build the missing tag, with different
+    digests. GitHub replaces a waiting run with a newer one in the same group, even without
+    cancel-in-progress, so runs of different commits must not share one either.
+    """
+    workflow = yaml.safe_load((TEMPLATES / "workflows" / "publish-container.yml").read_text())
+    assert workflow["concurrency"] == {
+        "group": "publish-container-${{ inputs.commit || github.sha }}",
+        "cancel-in-progress": False,
+    }
+
+
+def test_publish_container_dispatch_builds_the_commit_it_is_given() -> None:
+    """A dispatch builds any commit's image, so a missing one can be built where every backend finds it."""
+    workflow = yaml.safe_load((TEMPLATES / "workflows" / "publish-container.yml").read_text())
+    commit_input = workflow[True]["workflow_dispatch"]["inputs"]["commit"]
+    assert commit_input["required"] is False
+    assert workflow["env"]["COMMIT"] == "${{ inputs.commit || github.sha }}"
+    checkouts = [
+        step
+        for job in workflow["jobs"].values()
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/checkout")
+    ]
+    assert checkouts
+    assert all(step["with"]["ref"] == "${{ env.COMMIT }}" for step in checkouts)
+
+
 def _floor(pyproject: Path) -> str:
     requires = tomllib.loads(pyproject.read_text())["project"]["requires-python"]
     assert requires.startswith(">="), requires
@@ -210,8 +240,8 @@ def test_publish_container_labels_every_architecture_image() -> None:
     annotations now come from one ``meta`` job so they cannot disagree.
     """
     jobs = yaml.safe_load((TEMPLATES / "workflows" / "publish-container.yml").read_text())["jobs"]
-    build = next(s for s in jobs["build"]["steps"] if s.get("id") == "build")
-    assert build["with"]["labels"] == "${{ needs.meta.outputs.labels }}"
+    image_build = next(s for s in jobs["build"]["steps"] if s.get("id") == "image_build")
+    assert image_build["with"]["labels"] == "${{ needs.meta.outputs.labels }}"
     assert "meta" in jobs["build"]["needs"] and "meta" in jobs["merge"]["needs"]
     manifest = next(s for s in jobs["merge"]["steps"] if s["name"] == "Create multi-arch manifest")
     assert manifest["env"]["ANNOTATIONS"] == "${{ needs.meta.outputs.annotations }}"
@@ -226,6 +256,33 @@ def test_dockerfile_installs_from_the_lock(dockerfile: Path) -> None:
     assert "COPY pyproject.toml uv.lock ./" in text
     assert "uv export --locked --no-dev" in text
     assert "uv pip install --system --no-cache --no-deps ." in text
+
+
+@pytest.mark.parametrize("dockerfile", [TEMPLATES / "Dockerfile", ROOT / "Dockerfile"], ids=["template", "own"])
+def test_dockerfile_installs_without_the_image_version_file(dockerfile: Path) -> None:
+    """The build context is no git checkout, so the build hook can't write the file; the image never reads it."""
+    text = dockerfile.read_text()
+    skip = "ARG HIP_CARGO_PLUGINS_SKIP_IMAGE_VERSION_FILE=1"
+    install = "RUN uv pip install --system --no-cache --no-deps ."
+    assert skip in text and install in text
+    assert text.index(skip) < text.index(install)
+
+
+@pytest.mark.parametrize(
+    ("dockerfile", "pyproject"),
+    [(TEMPLATES / "Dockerfile", TEMPLATES / "pyproject.toml"), (ROOT / "Dockerfile", ROOT / "pyproject.toml")],
+    ids=["template", "own"],
+)
+def test_image_sources_are_what_the_dockerfile_copies(dockerfile: Path, pyproject: Path) -> None:
+    """The build context holds only the image sources, which the derived tag hashes.
+
+    A file the Dockerfile copies but the image sources leave out breaks the image build, and
+    publish-container first runs after the merge.
+    """
+    copy_sources = re.findall(r"^COPY (?!--from=)(.+) \S+$", dockerfile.read_text(), re.MULTILINE)
+    copied = {source.rstrip("/") for sources in copy_sources for source in sources.split()}
+    settings = tomllib.loads(pyproject.read_text())["tool"]["hatch"]["build"]["hooks"]["image-version"]
+    assert sorted(settings["image-sources"]) == sorted(copied | {"Dockerfile"})
 
 
 @pytest.mark.parametrize("dockerfile", [TEMPLATES / "Dockerfile", ROOT / "Dockerfile"], ids=["template", "own"])

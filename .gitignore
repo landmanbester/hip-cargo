@@ -1,6 +1,9 @@
 # tbump release sentinel (consumed by generate-cabs pre-commit hook)
 .tbump_version
 
+# The image version file, which hip-cargo-plugins writes
+src/hip_cargo/cabs/image-version.yml
+
 # Python
 __pycache__/
 *.py[cod]

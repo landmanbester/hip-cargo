@@ -5,9 +5,11 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
 # Each Python template and where init writes it.
 PY_TEMPLATES = {
@@ -52,12 +54,58 @@ def test_python_template_is_already_ruff_clean(tmp_path: Path, template: str, pk
         assert result.returncode == 0, f"{template}: `{' '.join(command)}` failed:\n{result.stdout}{result.stderr}"
 
 
+def test_init_refuses_a_hooks_path_before_writing_anything(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """hip-cargo-plugins and pre-commit both refuse to install git hooks while core.hooksPath is set."""
+    from hip_cargo.core.init import init
+
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    subprocess.run(["git", "config", "--global", "core.hooksPath", str(tmp_path / "hooks")], check=True)
+    project_dir = tmp_path / "demo"
+
+    with pytest.raises(RuntimeError) as refusal:
+        init(project_name="demo", github_user="someone", project_dir=project_dir)
+
+    assert not project_dir.exists()
+    assert "core.hooksPath" in str(refusal.value)
+    assert "git config hip-cargo-plugins.gitHooks false" in str(refusal.value)
+
+
+def _run_git(repo: Path, *args: str) -> str:
+    """Run a git command in a checkout and return its output."""
+    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _derive_image_reference(project_dir: Path, env: dict[str, str]) -> str:
+    """Derive the image reference of the commit at HEAD with the scaffold's own hip-cargo-plugins."""
+    return subprocess.run(
+        ["uv", "run", "--no-sync", "hip-cargo-plugins", "image-reference"],
+        cwd=project_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def _read_image_reference(project_dir: Path, pkg: str) -> str:
+    """Read the image reference that a scaffold's image version file names."""
+    image = yaml.safe_load((project_dir / f"src/{pkg}/cabs/image-version.yml").read_text())["vars"][pkg]["image"]
+    return f"{image['registry']}/{image['name']}:{image['version']}"
+
+
 @pytest.mark.slow
 def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify that hip-cargo init generates a project that passes ruff format and lint checks."""
+    """Verify that hip-cargo init generates a project that passes ruff and its own suite.
+
+    The scaffold also names its own image: one commit, whose image version file hip-cargo-plugins
+    keeps current as HEAD moves.
+    """
     repo_root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory() as tmpdir:
         project_dir = Path(tmpdir) / "test-proj"
+        # Keep the scaffold's builds and downloads out of the user's uv cache.
+        monkeypatch.setenv("UV_CACHE_DIR", str(Path(tmpdir) / "uv-cache"))
 
         # The scaffold floors hip-cargo at this version, which is not on PyPI while
         # the release workflow tests the tbump commit. Offer a wheel of this checkout
@@ -74,9 +122,10 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
         # Run hip-cargo init
         from hip_cargo.core.init import init
 
+        # Image names must be lowercase, and GitHub user names may have capitals.
         init(
             project_name="test-proj",
-            github_user="testuser",
+            github_user="TestUser",
             description="A test project",
             project_dir=project_dir,
         )
@@ -113,9 +162,23 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
 
         # GPU / RUN_ARGS knobs are scaffolded (commented) for discoverability.
         container_image = (project_dir / f"src/{pkg}/_container_image.py").read_text()
-        assert "CONTAINER_IMAGE = " in container_image
         assert "# GPU = True" in container_image
         assert "RUN_ARGS_APPTAINER" in container_image
+
+        # The owner is lowercased wherever it names an image.
+        pyproject = tomllib.loads((project_dir / "pyproject.toml").read_text())
+        assert pyproject["tool"]["hatch"]["build"]["hooks"]["image-version"]["registry"] == "ghcr.io/testuser"
+        assert 'CONTAINER_IMAGE = "ghcr.io/testuser/test-proj:latest"' in container_image
+
+        # init leaves a single commit holding everything, and the image version file, which git
+        # ignores, names that commit's image.
+        env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+        assert _run_git(project_dir, "rev-list", "--count", "HEAD") == "1"
+        assert _run_git(project_dir, "status", "--porcelain") == ""
+        image_version_file = f"src/{pkg}/cabs/image-version.yml"
+        assert subprocess.run(["git", "check-ignore", "--quiet", image_version_file], cwd=project_dir).returncode == 0
+        initial_image_reference = _derive_image_reference(project_dir, env)
+        assert _read_image_reference(project_dir, pkg) == initial_image_reference
 
         # Markdown is excluded from ruff so the aligned comments in CLAUDE.md survive (#95).
         assert 'extend-exclude = ["*.md"]' in (project_dir / "pyproject.toml").read_text()
@@ -154,7 +217,6 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
         # The scaffold's own suite (round-trip in both directions) must pass. Install
         # this checkout over whatever hip-cargo the scaffold resolved (PyPI may carry
         # the same version number), since the templates come from this emitter.
-        env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
         subprocess.run(
             ["uv", "pip", "install", "--python", ".venv", str(repo_root)],
             cwd=project_dir,
@@ -171,6 +233,15 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
             text=True,
         )
         assert result.returncode == 0, f"scaffold test suite failed:\n{result.stdout}\n{result.stderr}"
+
+        # The plugin's git hooks keep the file on HEAD's image. --no-verify skips only pre-commit,
+        # whose hook environments would be installed outside the temporary folder.
+        readme = project_dir / "README.md"
+        readme.write_text(readme.read_text() + "\nMore to come.\n")
+        _run_git(project_dir, "commit", "--all", "--no-verify", "--message", "docs: say more is to come")
+        image_reference = _derive_image_reference(project_dir, env)
+        assert image_reference != initial_image_reference
+        assert _read_image_reference(project_dir, pkg) == image_reference
 
 
 def _contract_project(tmp_path: Path, core_source: str | None, register: bool) -> Path:

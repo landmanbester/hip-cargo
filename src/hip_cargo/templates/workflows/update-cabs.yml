@@ -70,6 +70,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/<PACKAGE_NAME>/cabs/*.yml src/<PACKAGE_NAME>/_container_image.py
+          # Quoted, so git expands the glob and skips the image version file, which git ignores.
+          git add 'src/<PACKAGE_NAME>/cabs/*.yml' src/<PACKAGE_NAME>/_container_image.py
           git commit -m "chore: update cab definitions [skip checks]"
           git push

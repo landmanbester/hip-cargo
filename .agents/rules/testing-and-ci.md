@@ -44,10 +44,28 @@ This is mandatory. Do not consider a feature complete until linting passes clean
   renames required checks, so the branch ruleset must be updated with it.
 * **Container images are multi-arch:** `publish-container.yml` builds amd64 and
   arm64 on native runners, pushes each by digest, and a `merge` job publishes
-  one manifest under the real tags. A `meta` job computes tags, labels and
-  annotations once: labels live in each image's config, so the per-arch builds
-  set them; the merge job applies tags and index annotations. Drop the arm64
-  build entry (and the arm64 test job) for an amd64-only project.
+  one manifest under the commit's derived tag. A `meta` job works out the image
+  (`hip-cargo-plugins image-reference`), its labels and annotations once:
+  labels live in each image's config, so the per-arch builds set them; the
+  merge job applies tags and index annotations. Drop the arm64 build entry
+  (and the arm64 test job) for an amd64-only project.
+* **publish-container builds each commit's image once.** It runs on pushes to
+  main, `v*.*.*` tags and `workflow_dispatch` (with an optional full-hash
+  `commit` input). A tag that exists already is never rebuilt, but the run
+  still adds the release aliases and moves `:latest`. Its concurrency group is
+  keyed on the run's commit (`inputs.commit || github.sha`) and never cancels:
+  a release's branch and tag runs then build one image between them, and a
+  group keyed on the ref would let both build it with different digests. Use
+  `env.COMMIT`, never `github.sha`, for anything about the built commit. Per-push
+  builds are the one-line change from `branches: [main]` to `['**']`.
+* **hip-cargo-plugins is private until it is on PyPI.** Every `uv sync` or
+  `uv build` in hip-cargo's own workflows follows a step that points the
+  plugin's git URL at the read-only token in the `HIP_CARGO_PLUGINS_SECRET`
+  secret. Add it before any new one. It never goes in a template, so
+  publish-container (which must equal its template) cannot run until the plugin
+  is on PyPI; its image build would also need git and a secret mount to fetch
+  the plugin. A scaffold pins the plugin too, so its `uv sync` (including the
+  slow `init` test's) needs the same read access.
 * **Dependabot opens security updates only.** Every ecosystem in
   `.github/dependabot.yml` (and the template's identical copy) has
   `open-pull-requests-limit: 0`, so version bumps are done by hand, in

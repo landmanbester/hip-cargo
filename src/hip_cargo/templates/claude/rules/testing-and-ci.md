@@ -116,10 +116,18 @@ image's uv must not lag the uv that writes `uv.lock`, since the build's
   change them together if you cap `requires-python` lower.
 - **Container images are multi-arch:** `publish-container.yml` builds amd64 and
   arm64 on native runners, pushes each by digest, and a `merge` job publishes
-  one manifest under the real tags. A `meta` job computes tags, labels and
-  annotations once: labels live in each image's config, so the per-arch builds
-  set them; the merge job applies tags and index annotations. Drop the arm64
-  build entry (and the arm64 test job) for an amd64-only project.
+  one manifest under the commit's derived tag. A `meta` job works out the image
+  (`hip-cargo-plugins image-reference`), its labels and annotations once:
+  labels live in each image's config, so the per-arch builds set them; the
+  merge job applies tags and index annotations. Drop the arm64 build entry
+  (and the arm64 test job) for an amd64-only project.
+- **publish-container builds each commit's image once.** A tag that exists
+  already is never rebuilt, but the run still adds the release aliases and
+  moves `:latest`. Its concurrency group is keyed on the run's commit and never
+  cancels, so a release's branch and tag runs build one image between them;
+  keyed on the ref, both would build it, with different digests. Use
+  `env.COMMIT`, never `github.sha`, for anything about the built commit, since
+  a dispatch can build any commit.
 
 ## 5. Commits
 

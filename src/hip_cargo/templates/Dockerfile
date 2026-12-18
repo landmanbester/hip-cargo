@@ -24,6 +24,9 @@ RUN uv export --locked --no-dev --extra full --no-emit-project --no-header -o /t
 # LICENSE is required by pyproject's license-files glob.
 COPY README.md LICENSE ./
 COPY src/ src/
+# The build context holds no git checkout, so hip-cargo-plugins' build hook can't write
+# the image version file here, and nothing in the image reads it.
+ARG HIP_CARGO_PLUGINS_SKIP_IMAGE_VERSION_FILE=1
 RUN uv pip install --system --no-cache --no-deps .
 
 # Make CLI available

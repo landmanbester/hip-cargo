@@ -57,7 +57,8 @@ cmd = "uv run --no-sync hip-cargo generate-cabs --module 'src/hip_cargo/cli/*.py
 
 [[before_commit]]
 name = "Stage updated cab definitions"
-cmd = "git add src/hip_cargo/cabs/*.yml"
+# Quoted, so git expands the glob and skips the image version file, which git ignores.
+cmd = "git add 'src/hip_cargo/cabs/*.yml'"
 
 [[before_commit]]
 name = "Stage _container_image.py with updated container image tag"

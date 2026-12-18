@@ -1,64 +1,176 @@
 name: Publish Container
 
+# Every commit names its own image: hip-cargo-plugins derives the tag from the
+# package version and a hash of the image sources (the files the Dockerfile
+# copies). This workflow builds the image of a commit when it is missing, adds
+# the release aliases (:X.Y.Z and :X.Y) at a release, and keeps :latest on the
+# default branch's tip.
 on:
   push:
+    # To build an image for every pushed commit, change `branches: [<DEFAULT_BRANCH>]`
+    # to `branches: ['**']`. A commit that leaves the image sources alone reuses
+    # the image of the commit before it.
+    branches: [<DEFAULT_BRANCH>]
     tags:
-      - 'v*.*.*'  # releases: tbump points CONTAINER_IMAGE and the cabs at :<version>
-    branches:
-      - <DEFAULT_BRANCH>
-  # Feature branches are built on demand only, never on PR pushes:
-  #   gh workflow run publish-container.yml --ref <branch>
-  # The image is tagged with the branch name, slashes replaced by dashes (feat/x -> :feat-x).
-  # A dispatch runs only on branches in this repo and needs write access, so a
-  # fork's Dockerfile never builds with this repo's packages:write token.
+      - 'v*.*.*'
+  # Build the image of any commit on request, such as one found missing:
+  #   gh workflow run publish-container.yml --ref <branch>             # the branch's tip
+  #   gh workflow run publish-container.yml -f commit=<full hash>      # any commit
+  # Only someone with write access can start a dispatch, and so choose what it
+  # builds with this repo's packages:write token.
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Full hash of the commit to build (defaults to the tip of the branch the run starts on)
+        required: false
+        default: ''
 
-# Cab generation is handled by pre-commit hooks locally.
-# This workflow only builds and pushes container images (stimela and the
-# container fallback pull the image named in the cab definitions).
-
-# A later push to the same ref cancels an in-flight build, so :latest always comes
-# from the newest commit on main (the update-cabs bot commit supersedes the merge).
-# Release tags get their own group and are never cancelled by pushes to main.
+# One group per commit, never cancelled. A release pushes its commit and tag
+# together, which starts two runs of one commit: the second waits for the first,
+# finds the image and only adds the release aliases. Keyed on the ref, both would
+# build the image, with different digests. GitHub replaces a waiting run with a
+# newer one in the same group, so runs of different commits get groups of their own.
 concurrency:
-  group: publish-container-${{ github.ref }}
-  cancel-in-progress: true
+  group: publish-container-${{ inputs.commit || github.sha }}
+  cancel-in-progress: false
 
 env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  # The commit this run builds. Everything keyed on it uses this, not github.sha,
+  # so a dispatch of an old commit never moves :latest.
+  COMMIT: ${{ inputs.commit || github.sha }}
 
 jobs:
-  # Tags, labels and annotations are computed once and shared, so each image's
-  # labels (version included) agree with the tags the manifest is published under.
+  # The commit's image, labels and annotations are worked out once and shared, so
+  # each image's labels agree with the tags the manifest is published under.
   meta:
     name: Image metadata
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     outputs:
-      json: ${{ steps.meta.outputs.json }}
-      labels: ${{ steps.meta.outputs.labels }}
-      annotations: ${{ steps.meta.outputs.annotations }}
+      image: ${{ steps.commit_image.outputs.image }}
+      name: ${{ steps.commit_image.outputs.name }}
+      registry_host: ${{ steps.commit_image.outputs.registry_host }}
+      exists: ${{ steps.image_lookup.outputs.exists }}
+      version_alias: ${{ steps.release_aliases.outputs.version_alias }}
+      minor_alias: ${{ steps.release_aliases.outputs.minor_alias }}
+      labels: ${{ steps.oci_metadata.outputs.labels }}
+      annotations: ${{ steps.oci_metadata.outputs.annotations }}
     steps:
-      - name: Extract metadata for container
-        id: meta
+      # The concurrency group is keyed on the input, so a short hash would put a
+      # dispatch in another group from a push of the same commit.
+      - name: Check the commit input
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit must be a full 40-character commit hash, not '$COMMIT'"
+            exit 1
+          fi
+
+      - name: Check out the commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+
+      - name: Check the commit has a derived tag
+        run: |
+          if ! grep -q '^\[tool\.hatch\.build\.hooks\.image-version\]' pyproject.toml; then
+            echo "::error::$COMMIT is from before hip-cargo-plugins: its pyproject.toml does not turn on the image-version build hook, so it has no derived tag"
+            exit 1
+          fi
+
+      # setup-uv caches uv's cache directory (it sets UV_CACHE_DIR) on GitHub-hosted
+      # runners by default, keyed on OS, arch, Python and uv.lock.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+
+      # The dev group holds hip-cargo-plugins; the package itself isn't installed.
+      - name: Work out the commit's image
+        id: commit_image
+        run: |
+          set -euo pipefail
+          image=$(uv run --locked --only-group dev hip-cargo-plugins image-reference)
+          name=${image%:*}
+          {
+            echo "image=$image"
+            echo "name=$name"
+            echo "tag=${image##*:}"
+            echo "registry_host=${name%%/*}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ steps.commit_image.outputs.registry_host }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A tag that exists already is never rebuilt, since a rebuild gives it a new
+      # digest. So only "not found" (a new tag) and 403 (ghcr.io's answer for a
+      # package with no images yet) count as missing; a token that really can't
+      # read the package can't push to it either. Any other error stops the run.
+      - name: Look for the image
+        id: image_lookup
+        env:
+          IMAGE: ${{ steps.commit_image.outputs.image }}
+        run: |
+          if error=$(docker buildx imagetools inspect "$IMAGE" 2>&1 >/dev/null); then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif grep -qiE 'not found|403 Forbidden' <<< "$error"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::cannot tell whether $IMAGE exists: $error"
+            exit 1
+          fi
+
+      # :X.Y.Z, from hip-cargo-plugins, which checks that the git tag names the
+      # package's version. Only a final release (X.Y.Z) also gets :X.Y;
+      # pre-releases and post-releases do not.
+      - name: Work out the release aliases
+        id: release_aliases
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          version_alias=$(uv run --locked --only-group dev hip-cargo-plugins image-reference --release "$GITHUB_REF_NAME")
+          echo "version_alias=$version_alias" >> "$GITHUB_OUTPUT"
+          if [[ "${version_alias##*:}" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+            echo "minor_alias=${version_alias%:*}:${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Work out labels and annotations
+        id: oci_metadata
         uses: docker/metadata-action@v6
         env:
           # Annotations go on the manifest list; labels go in each image's config.
           DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            # For version tags: v0.2.0 -> 0.2.0, v0.2.0rc1 -> 0.2.0rc1
-            type=pep440,pattern={{version}}
-            type=pep440,pattern={{major}}.{{minor}}
-            # For a manual run on a feature branch: the sanitised branch name (feat/x -> feat-x)
-            type=ref,event=branch,enable=${{ github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
-            # For main branch: use 'latest'
-            type=raw,value=latest,enable={{is_default_branch}}
+          images: ${{ steps.commit_image.outputs.name }}
+          tags: type=raw,value=${{ steps.commit_image.outputs.tag }}
+          # The built commit, which for a dispatch need not be github.sha.
+          labels: org.opencontainers.image.revision=${{ env.COMMIT }}
+          annotations: org.opencontainers.image.revision=${{ env.COMMIT }}
+
+      # The image sources at the commit, which both architectures build from.
+      - name: Write the build context
+        if: steps.image_lookup.outputs.exists == 'false'
+        run: uv run --locked --only-group dev hip-cargo-plugins build-context > "$RUNNER_TEMP/build-context.tar"
+
+      - name: Upload the build context
+        if: steps.image_lookup.outputs.exists == 'false'
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-context
+          path: ${{ runner.temp }}/build-context.tar
+          retention-days: 1
+          if-no-files-found: error
 
   # Build each architecture on its own native runner and push it by digest; the
-  # `merge` job stitches the digests into one multi-arch manifest under the real
-  # tags, so `docker pull <image>:latest` resolves to arm64 on Apple Silicon or a
+  # `merge` job stitches the digests into one multi-arch manifest under the
+  # commit's tag, so `docker pull <image>` resolves to arm64 on Apple Silicon or a
   # DGX Spark and to amd64 elsewhere.
   #
   # Native runners rather than QEMU: emulated arm64 builds are roughly an order
@@ -69,6 +181,7 @@ jobs:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     needs: [meta]
+    if: needs.meta.outputs.exists == 'false'
     permissions:
       packages: write
     strategy:
@@ -83,8 +196,16 @@ jobs:
             suffix: arm64
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: Download the build context
+        uses: actions/download-artifact@v8
+        with:
+          name: build-context
+          path: ${{ runner.temp }}
+
+      - name: Unpack the build context
+        run: |
+          mkdir "$RUNNER_TEMP/context"
+          tar -xf "$RUNNER_TEMP/build-context.tar" -C "$RUNNER_TEMP/context"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -92,28 +213,28 @@ jobs:
       - name: Log in to Container Registry
         uses: docker/login-action@v4
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ${{ needs.meta.outputs.registry_host }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push by digest
-        id: build
+        id: image_build
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ runner.temp }}/context
           platforms: ${{ matrix.platform }}
           # Labels (source, revision, version, ...) live in each image's config, so
           # they are set here; the merge job only applies tags to the manifest.
           labels: ${{ needs.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.suffix }}
           cache-to: type=gha,mode=max,scope=${{ matrix.suffix }}
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ needs.meta.outputs.name }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Export digest
         run: |
           set -euo pipefail
           mkdir -p "${{ runner.temp }}/digests"
-          digest="${{ steps.build.outputs.digest }}"
+          digest="${{ steps.image_build.outputs.digest }}"
           touch "${{ runner.temp }}/digests/${digest#sha256:}"
 
       - name: Upload digest
@@ -124,14 +245,22 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # Runs when the build is skipped too, since an image that exists already still
+  # gets its release aliases and :latest.
   merge:
-    name: Merge manifest
+    name: Merge manifest and tag
     runs-on: ubuntu-latest
     needs: [meta, build]
+    if: ${{ !cancelled() && needs.meta.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     permissions:
+      contents: read
       packages: write
+    env:
+      IMAGE: ${{ needs.meta.outputs.image }}
+      NAME: ${{ needs.meta.outputs.name }}
     steps:
       - name: Download digests
+        if: needs.build.result == 'success'
         uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/digests
@@ -144,14 +273,14 @@ jobs:
       - name: Log in to Container Registry
         uses: docker/login-action@v4
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ${{ needs.meta.outputs.registry_host }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create multi-arch manifest
+        if: needs.build.result == 'success'
         working-directory: ${{ runner.temp }}/digests
         env:
-          META_JSON: ${{ needs.meta.outputs.json }}
           ANNOTATIONS: ${{ needs.meta.outputs.annotations }}
         run: |
           set -euo pipefail
@@ -159,24 +288,65 @@ jobs:
           while IFS= read -r line; do
             if [ -n "$line" ]; then annotations+=(--annotation "$line"); fi
           done <<< "$ANNOTATIONS"
-          docker buildx imagetools create \
-            "${annotations[@]}" \
-            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$META_JSON") \
-            $(printf '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@sha256:%s ' *)
+          sources=()
+          for digest in *; do sources+=("$NAME@sha256:$digest"); done
+          docker buildx imagetools create "${annotations[@]}" --tag "$IMAGE" "${sources[@]}"
 
       - name: Check every built architecture is in the manifest
+        if: needs.build.result == 'success'
         working-directory: ${{ runner.temp }}/digests
-        env:
-          META_JSON: ${{ needs.meta.outputs.json }}
         run: |
           set -euo pipefail
-          TAG=$(jq -cr '.tags[0]' <<< "$META_JSON")
-          docker buildx imagetools inspect "$TAG"
+          docker buildx imagetools inspect "$IMAGE"
           # Attestation manifests report platform unknown/unknown; count only real images.
           built=$(ls | wc -l)
-          listed=$(docker buildx imagetools inspect --raw "$TAG" \
+          listed=$(docker buildx imagetools inspect --raw "$IMAGE" \
             | jq '[.manifests[] | select(.platform.architecture != "unknown")] | length')
           if [ "$built" -ne "$listed" ]; then
-            echo "::error::built $built architectures but $TAG lists $listed"
+            echo "::error::built $built architectures but $IMAGE lists $listed"
             exit 1
+          fi
+
+      - name: Add the release aliases
+        if: needs.meta.outputs.version_alias != ''
+        env:
+          VERSION_ALIAS: ${{ needs.meta.outputs.version_alias }}
+          MINOR_ALIAS: ${{ needs.meta.outputs.minor_alias }}
+        run: |
+          set -euo pipefail
+          digest_of() {
+            docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" | jq -r .digest
+          }
+          image_digest=$(digest_of "$IMAGE")
+          # :X.Y.Z never moves, so a re-run only checks it. As for the image, only
+          # "not found" means it is missing.
+          if alias_digest=$(digest_of "$VERSION_ALIAS" 2>"$RUNNER_TEMP/inspect-error"); then
+            if [ "$alias_digest" != "$image_digest" ]; then
+              echo "::error::$VERSION_ALIAS is $alias_digest, but $IMAGE is $image_digest"
+              exit 1
+            fi
+          elif grep -qi 'not found' "$RUNNER_TEMP/inspect-error"; then
+            docker buildx imagetools create --tag "$VERSION_ALIAS" "$IMAGE"
+          else
+            echo "::error::cannot tell whether $VERSION_ALIAS exists: $(cat "$RUNNER_TEMP/inspect-error")"
+            exit 1
+          fi
+          # :X.Y follows the newest final release of its minor version.
+          if [ -n "$MINOR_ALIAS" ]; then
+            docker buildx imagetools create --tag "$MINOR_ALIAS" "$IMAGE"
+          fi
+
+      # Checked as the run finishes, so a build that ends after a newer one never
+      # moves :latest back.
+      - name: Move :latest to the default branch's tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEFAULT_BRANCH" --jq .sha)
+          if [ "$tip" = "$COMMIT" ]; then
+            docker buildx imagetools create --tag "$NAME:latest" "$IMAGE"
+          else
+            echo "$COMMIT is not the tip of $DEFAULT_BRANCH ($tip), so :latest stays where it is"
           fi

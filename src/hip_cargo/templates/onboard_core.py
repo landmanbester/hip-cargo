@@ -149,19 +149,8 @@ Follow these steps to complete the CI/CD and publishing setup for your project.
 
   The container image is stored in src/<PACKAGE_NAME>/_container_image.py
   as the single source of truth for cab generation and container fallback
-  execution. Pull requests build no image; leave the tag alone on feature
-  branches unless you want to test a branch image. In that case:
-
-    1. Edit src/<PACKAGE_NAME>/_container_image.py and set the tag to the
-       branch name with slashes replaced by dashes (feat/x -> feat-x):
-
-         CONTAINER_IMAGE = "ghcr.io/<GITHUB_USER>/<PROJECT_NAME>:feat-x"
-
-    2. Build and push that image on demand:
-
-         gh workflow run publish-container.yml --ref feat/x
-
-  On merge to <DEFAULT_BRANCH>, the update-cabs workflow automatically:
+  execution. Leave the tag alone. On merge to <DEFAULT_BRANCH>, the
+  update-cabs workflow automatically:
 
     - Resets the CONTAINER_IMAGE tag to "latest"
     - Regenerates cab definitions
@@ -169,6 +158,20 @@ Follow these steps to complete the CI/CD and publishing setup for your project.
 
   During releases, tbump updates the tag to the semantic version
   (e.g. 0.1.0) via its before-commit hooks.
+
+  Every commit also names its own image, <REGISTRY>/<PROJECT_NAME>:<version>-<hash>,
+  in src/<PACKAGE_NAME>/cabs/image-version.yml. hip-cargo-plugins writes that
+  file when you install the project and whenever HEAD moves, and git ignores
+  it. The publish-container workflow builds a commit's image when it is
+  missing, on pushes to <DEFAULT_BRANCH> and on release tags, and keeps
+  "latest" and the release tags on the right images. Pull requests build no
+  image. To build the image of a branch, or of any commit:
+
+    gh workflow run publish-container.yml --ref <branch>
+    gh workflow run publish-container.yml -f commit=<full commit hash>
+
+  For an image of every pushed commit, change "branches: [<DEFAULT_BRANCH>]"
+  to "branches: ['**']" in .github/workflows/publish-container.yml.
 
 ────────────────────────────────────────────────────────────────────────────────
 

@@ -20,7 +20,7 @@ You are an expert code reviewer for the `hip-cargo` project. Your primary role i
 
 ## 3. Container & CI/CD Rules (DO NOT FLAG THESE)
 
-* **Branch-Specific Image Tags:** Generated cab files in `src/*/cabs/*.yml` and `_container_image.py` will often contain branch-specific image tags (e.g., `:feature-branch`). **This is correct.** Do not flag these as bugs or suggest changing them to `:latest`. The CI pipeline handles the conversion to `:latest` upon merge.
+* **The image version file:** `src/*/cabs/image-version.yml` is written by hip-cargo-plugins at install time and whenever HEAD moves, and git ignores it. Do not flag its absence from a PR.
 * **CI Triggers:** `ci.yml` runs on pull requests into `main`, `dev-*` or `v*.*.*-*` and on manual dispatch only, never on push. Do not suggest adding a `push` trigger or re-running tests after merge. The `[skip checks]` tag on the `update-cabs` bot commit only stops that workflow re-triggering itself.
 
 ## 4. Testing Standards
@@ -161,9 +161,9 @@ uv run ruff check . --fix
 ## Container Workflow
 
 The image is `CONTAINER_IMAGE` in `src/hip_cargo/_container_image.py`, read at runtime by `hip_cargo.utils.config.get_container_image()`. The `@stimela_cab` decorator does **not** contain `image=`.
-- Main branch: `latest` (reset by `update-cabs.yml` on merge; `publish-container.yml` builds it)
+- Main branch: `latest` (reset by `update-cabs.yml` on merge)
 - Releases: semantic version, written by `tbump`
-- Feature branches: no image by default. The maintainer may set a branch tag by hand and build it with `gh workflow run publish-container.yml --ref <branch>`. Flag any PR that changes `CONTAINER_IMAGE` or a cab `image:` line unless the author is the maintainer.
+- `publish-container.yml` builds each commit's image under its derived tag (`<version>-<hash>`, from hip-cargo-plugins) when it is missing, moves `:latest` to main's tip and adds `:X.Y.Z` and `:X.Y` at a release. `gh workflow run publish-container.yml --ref <branch>` (or `-f commit=<full hash>`) builds any commit's image. Flag any PR that changes `CONTAINER_IMAGE` or a cab `image:` line.
 
 ## Questions Before Implementing
 

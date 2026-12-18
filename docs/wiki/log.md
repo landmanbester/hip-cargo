@@ -2,11 +2,31 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-10
-last_verified_commit: 32b9eac
+timestamp: 2026-12-18
+last_verified_commit: 672699a
 ---
 
 # Wiki changelog
+
+## 2026-12-18 — `container-execution.md`: the plugin tracks its main branch (verified at `672699a`)
+
+- While it is private, hip-cargo-plugins is installed from its main branch in
+  hip-cargo and the template, rather than pinned to a commit. `uv.lock` records
+  the dev group's commit; the build requirements are not locked.
+
+## 2026-12-10 — `container-execution.md`: derived tags (verified at `47069fc`)
+
+- hip-cargo and the template build with hip-cargo-plugins' `image-version`
+  hook, pinned by git URL while the plugin is private. It writes the
+  git-ignored image version file at install and from git hooks; the
+  Dockerfile's install stage skips it. Nothing reads it yet.
+- `publish-container.yml` builds each commit's image under its derived tag,
+  once, with one concurrency group per commit; moves `:latest` only to main's
+  tip; adds `:X.Y.Z` and `:X.Y` at a release; and builds any commit on
+  request. The hand-set branch tag and its pre-commit gotcha are gone.
+- tbump's and `update-cabs`' cab staging quote their glob, so `git add` skips
+  the ignored file.
+- hip-cargo's own workflows give git a read-only token for the private plugin.
 
 ## 2026-12-10 — `container-execution.md`: hatchling build backend (verified at `32b9eac`)
 
