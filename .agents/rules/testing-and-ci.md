@@ -81,8 +81,9 @@ This is mandatory. Do not consider a feature complete until linting passes clean
   `FROM` line. Bump it by hand in both Dockerfiles: it must not lag the uv
   that writes `uv.lock`.
 
-* **CI runs on pull requests only** (into `main` or a long-lived `dev-*`
-  integration branch), plus `workflow_dispatch`. A push to main is the merge of
+* **CI runs on pull requests only** (into `main`, a long-lived `dev-*`
+  integration branch, or `v*.*.*-*`: a release branch, such as `v0.6.0-dev`,
+  and the stacks built on it), plus `workflow_dispatch`. A push to main is the merge of
   a PR that already passed, so it is not re-tested; this saves CI minutes. A PR
   into any other branch (e.g. a stacked PR) gets no run unless the maintainer
   opts in with `gh workflow run ci.yml --ref <branch>`. Do not add a `push`

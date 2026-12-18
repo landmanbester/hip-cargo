@@ -8,7 +8,8 @@ name: CI
 #   gh workflow run ci.yml --ref <branch>
 on:
   pull_request:
-    branches: [ main, 'dev-*' ]
+    # v*.*.*-* covers a release branch, such as v0.6.0-dev, and the stacks built on it.
+    branches: [ main, 'dev-*', 'v*.*.*-*' ]
   workflow_dispatch:
 
 jobs:
