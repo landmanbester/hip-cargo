@@ -306,12 +306,8 @@ def _resolve_implicit_output_mounts(
 def _hints_with_extras(func: typing.Callable) -> dict[str, typing.Any]:
     """Annotated-preserving type hints for a CLI function.
 
-    ``typing.get_type_hints`` on Python 3.10 wraps any ``Annotated`` parameter
-    whose default is ``None`` in ``Optional[...]``; Union deduplication then
-    hashes the Annotated metadata, which crashes on the documented plain-dict
-    ``{"stimela": {...}}`` form. ``inspect.get_annotations(eval_str=True)``
-    resolves string annotations without that wrapping on all supported
-    Pythons.
+    ``inspect.get_annotations(eval_str=True)`` returns each annotation exactly as
+    written, with string annotations resolved.
     """
     return inspect.get_annotations(func, eval_str=True)
 

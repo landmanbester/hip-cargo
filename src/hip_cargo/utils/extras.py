@@ -39,7 +39,7 @@ class ExtraStatus:
         missing: ``(distribution, label)`` for each requirement that is not installed.
         mismatched: Labels of installed requirements at a version the specifier excludes.
         supported: ``False`` when the extra has requirements but none applies to this
-            environment (e.g. every one is marked ``python_version >= '3.11'`` on 3.10).
+            environment (e.g. every one is marked ``sys_platform == 'linux'``, on a Mac).
         installed_any: Whether any requirement other than the package itself is installed.
     """
 

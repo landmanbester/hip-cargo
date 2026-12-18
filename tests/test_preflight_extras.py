@@ -101,7 +101,7 @@ def test_a_version_the_specifier_excludes_only_warns(site: Path) -> None:
 
 
 def test_an_extra_with_no_requirement_for_this_environment_is_unsupported(site: Path) -> None:
-    """#142 marks every line 3.11+, so on 3.10 none applies: that is no install, not a complete one."""
+    """An extra with no line for this environment is no install, not a complete one."""
     install(site, "hcx-demo", requires=[f"hcx-numpy; {NEVER} and {FULL}"], extras=["full"])
     assert not check_extra("hcx-demo", "full").supported
     with pytest.raises(ImportError, match=r"hcx-demo\[full\] does not support this environment \(Python ") as err:
@@ -272,7 +272,7 @@ class TestGeneratedWrapper:
     def test_an_unsupported_environment_falls_back_under_auto_and_stops_under_native(
         self, site: Path, wrapper: Any, core: MagicMock, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """Python 3.10 with a #142-style ``full``: no line applies, so the container is the route."""
+        """A ``full`` with no line for this environment: the container is the route."""
         metadata_file = site / "hcx_demo-1.0.dist-info" / "METADATA"
         metadata_file.write_text(metadata_file.read_text() + f"Requires-Dist: hcx-numpy; {NEVER} and {FULL}\n")
         mock_run = MagicMock()

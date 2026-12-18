@@ -93,15 +93,14 @@ raise the cap to the next minor in the same change.
 ## 4. CI
 
 - **CI matrix is bracketed:** the full test suite runs on the oldest and newest
-  Python the full install supports, on x86 (`Tests (3.11)`, `Tests (3.14)`),
-  plus one arm64 job at the newest (`Tests (3.14, arm64)`). The x86 jobs
+  supported Python, on x86 (`Tests (3.11)`, `Tests (3.14)`), plus one arm64 job
+  at the newest (`Tests (3.14, arm64)`). The x86 jobs
   install every extra; the arm64 job installs only `full`, as the image does,
   since another extra may have no aarch64 release (python-casacore has none).
-- **Python 3.10 is lightweight-only:** `Lightweight install (3.10)` installs the
-  package without extras and runs `<CLI_COMMAND> --help`, which imports every
-  `cli/` module. Its Python must equal the `requires-python` floor. Commands
-  still run on 3.10 by dispatching into the container, which ships a newer
-  Python. Do not add a 3.10 leg to the full test matrix.
+- **The lightweight install is tested on its own:** `Lightweight install (3.11)`
+  installs the package without extras and runs `<CLI_COMMAND> --help`, which
+  imports every `cli/` module, so a heavy top-level import there fails it. Its
+  Python must equal the `requires-python` floor.
 - Changing job names renames required checks, so update the branch ruleset in
   the same change.
 - **CI runs on pull requests only** (into the default branch or a long-lived

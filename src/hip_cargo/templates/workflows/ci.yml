@@ -22,7 +22,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.10"
+          python-version: "3.11"
 
       # setup-uv caches uv's cache directory (it sets UV_CACHE_DIR) on GitHub-hosted
       # runners by default, keyed on OS, arch, Python and uv.lock. An actions/cache
@@ -41,7 +41,7 @@ jobs:
 
   test:
     # Job names are what branch protection requires: Tests (3.11), Tests (3.14),
-    # Tests (3.14, arm64), plus Lightweight install (3.10) below.
+    # Tests (3.14, arm64), plus Lightweight install (3.11) below.
     name: Tests (${{ matrix.python-version }}${{ matrix.arch-label }})
     runs-on: ${{ matrix.os }}
     env:
@@ -50,9 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Oldest and newest Python the full install supports: code that passes
-        # both rarely breaks in between. 3.10 supports only the lightweight
-        # install and is covered by the `lightweight` job.
+        # Oldest and newest supported Python only: code that passes both rarely
+        # breaks in between. The oldest must match requires-python.
         python-version: ["3.11", "3.14"]
         os: [ubuntu-latest]
         include:
@@ -84,28 +83,28 @@ jobs:
       - name: Run tests
         run: uv run ${{ matrix.extras || '--all-extras' }} pytest -v
 
-  # Python 3.10 supports ONLY the lightweight install: the CLI plus hip-cargo's
-  # container fallback, no `full` extra. `<CLI_COMMAND> --help` imports every
+  # This job tests the lightweight install: the CLI and hip-cargo's container
+  # fallback, without the `full` extra. `<CLI_COMMAND> --help` imports every
   # cli/ module, so a heavy top-level import there fails this job. Its Python
   # must equal the requires-python floor.
   lightweight:
-    name: Lightweight install (3.10)
+    name: Lightweight install (3.11)
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
         uses: actions/checkout@v7
 
-      - name: Set up Python 3.10
+      - name: Set up Python 3.11
         uses: actions/setup-python@v7
         with:
-          python-version: "3.10"
+          python-version: "3.11"
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v7
 
       - name: Install base package (no extras)
         run: |
-          uv venv --python 3.10
+          uv venv --python 3.11
           uv pip install .
 
       - name: Smoke test CLI

@@ -34,12 +34,14 @@ This is mandatory. Do not consider a feature complete until linting passes clean
 
 ## 4. CI Workflow
 * **CI matrix is bracketed:** tests run on the oldest and newest supported
-  Python on x86 (`Tests (3.10)`, `Tests (3.14)`) plus one arm64 job at the
+  Python on x86 (`Tests (3.11)`, `Tests (3.14)`) plus one arm64 job at the
   newest (`Tests (3.14, arm64)`). The oldest must equal the `requires-python`
-  floor. hip-cargo stays on 3.10 because downstream packages must install in
-  lightweight mode (no `full` extra) on 3.10 and run commands in their newer
-  container; raise the floor only for a real blocker. Changing the matrix renames required
-  checks, so the branch ruleset must be updated with it.
+  floor. The floor is 3.11, in hip-cargo and the template, for two reasons:
+  hip-cargo-plugins' git hooks run a copy of the plugin's own script with the
+  base interpreter (deliberately, since no environment is sure to have the
+  plugin), and that needs `tomllib`; and Python 3.10 reached end of life in October 2026
+  (PEP 619). Raise the floor only for a real blocker. Changing the matrix
+  renames required checks, so the branch ruleset must be updated with it.
 * **Container images are multi-arch:** `publish-container.yml` builds amd64 and
   arm64 on native runners, pushes each by digest, and a `merge` job publishes
   one manifest under the real tags. A `meta` job computes tags, labels and

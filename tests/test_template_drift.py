@@ -7,16 +7,11 @@ real files (by hand, or a Dependabot security update) leaves the copies under
 
 import json
 import re
-import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 import yaml
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "src" / "hip_cargo" / "templates"
@@ -131,23 +126,80 @@ def _version_key(v: str) -> tuple[int, ...]:
     return tuple(map(int, v.split(".")))
 
 
-def test_ci_tests_the_oldest_supported_python():
-    """hip-cargo has no lightweight mode, so its full test matrix starts at the requires-python floor."""
-    matrix = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())["jobs"]["test"]["strategy"][
-        "matrix"
-    ]
-    assert min(matrix["python-version"], key=_version_key) == _floor(ROOT / "pyproject.toml")
+@pytest.mark.parametrize("pyproject", [TEMPLATES / "pyproject.toml", ROOT / "pyproject.toml"], ids=["template", "own"])
+def test_requires_python_floor_is_at_least_3_11(pyproject: Path) -> None:
+    """hip-cargo-plugins' git hooks need ``tomllib``; the floor rule in testing-and-ci.md gives both reasons."""
+    assert _version_key(_floor(pyproject)) >= (3, 11)
+
+
+@pytest.mark.parametrize(
+    ("ci", "pyproject"),
+    [
+        (TEMPLATES / "workflows" / "ci.yml", TEMPLATES / "pyproject.toml"),
+        (ROOT / ".github" / "workflows" / "ci.yml", ROOT / "pyproject.toml"),
+    ],
+    ids=["template", "own"],
+)
+def test_ci_tests_the_oldest_supported_python(ci: Path, pyproject: Path) -> None:
+    """The lightweight and full installs share one floor, so the full test matrix starts there."""
+    matrix = yaml.safe_load(ci.read_text())["jobs"]["test"]["strategy"]["matrix"]
+    assert min(matrix["python-version"], key=_version_key) == _floor(pyproject)
+
+
+@pytest.mark.parametrize(
+    ("ci", "pyproject"),
+    [
+        (TEMPLATES / "workflows" / "ci.yml", TEMPLATES / "pyproject.toml"),
+        (ROOT / ".github" / "workflows" / "ci.yml", ROOT / "pyproject.toml"),
+    ],
+    ids=["template", "own"],
+)
+def test_classifiers_list_every_python_the_ci_matrix_spans(ci: Path, pyproject: Path) -> None:
+    """CI tests only the oldest and newest Python, and takes every minor version between them as supported."""
+    matrix_versions = yaml.safe_load(ci.read_text())["jobs"]["test"]["strategy"]["matrix"]["python-version"]
+    oldest_minor = _version_key(min(matrix_versions, key=_version_key))[1]
+    newest_minor = _version_key(max(matrix_versions, key=_version_key))[1]
+    prefix = "Programming Language :: Python :: 3."
+    classifiers = tomllib.loads(pyproject.read_text())["project"]["classifiers"]
+    listed_minors = sorted(int(c.removeprefix(prefix)) for c in classifiers if c.startswith(prefix))
+    assert listed_minors == list(range(oldest_minor, newest_minor + 1))
 
 
 def test_template_ci_runs_lightweight_install_at_the_floor():
-    """Scaffolded packages support only the lightweight install on the floor Python; the full matrix starts above it."""
+    """The lightweight job runs the CLI without the ``full`` extra on the floor Python."""
     jobs = yaml.safe_load((TEMPLATES / "workflows" / "ci.yml").read_text())["jobs"]
     floor = _floor(TEMPLATES / "pyproject.toml")
     setup = [s for s in jobs["lightweight"]["steps"] if s.get("uses", "").startswith("actions/setup-python")]
     assert [s["with"]["python-version"] for s in setup] == [floor]
     assert jobs["lightweight"]["name"] == f"Lightweight install ({floor})"
-    full = jobs["test"]["strategy"]["matrix"]["python-version"]
-    assert _version_key(min(full, key=_version_key)) > _version_key(floor)
+
+
+def _setup_python_versions(workflow: Path) -> list[str]:
+    """The literal Python versions a workflow's setup-python steps install, skipping expressions like the matrix's."""
+    jobs = yaml.safe_load(workflow.read_text())["jobs"].values()
+    steps = [step for job in jobs for step in job.get("steps", [])]
+    versions = [s["with"]["python-version"] for s in steps if s.get("uses", "").startswith("actions/setup-python")]
+    return [v for v in versions if not v.startswith("${{")]
+
+
+@pytest.mark.parametrize(
+    ("workflows", "pyproject"),
+    [
+        (TEMPLATES / "workflows", TEMPLATES / "pyproject.toml"),
+        (ROOT / ".github" / "workflows", ROOT / "pyproject.toml"),
+    ],
+    ids=["template", "own"],
+)
+def test_no_workflow_sets_up_a_python_below_the_floor(workflows: Path, pyproject: Path) -> None:
+    """A floor raise must reach every job, not only the test matrix."""
+    floor = _floor(pyproject)
+    setups_below_floor = [
+        f"{workflow.name}: {version}"
+        for workflow in sorted(workflows.glob("*.yml"))
+        for version in _setup_python_versions(workflow)
+        if _version_key(version) < _version_key(floor)
+    ]
+    assert not setups_below_floor, f"raise these to the {floor} floor"
 
 
 def test_publish_container_labels_every_architecture_image() -> None:
