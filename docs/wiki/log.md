@@ -8,6 +8,17 @@ last_verified_commit: a5830be
 
 # Wiki changelog
 
+## 2026-12-18 — `container-execution.md`: when a stale file is put right (verified at `d0d0c46`)
+
+- A merge, pull or rebase rewrites a stale image version file only when it
+  changes something; one that changes nothing fires no hook.
+
+## 2026-12-18 — `container-execution.md`: the plugin tracks its main branch (verified at `672699a`)
+
+- While it is private, hip-cargo-plugins is installed from its main branch in
+  hip-cargo and the template, rather than pinned to a commit. `uv.lock` records
+  the dev group's commit; the build requirements are not locked.
+
 ## 2026-12-14 — `container-execution.md`: the wrapper's missing-image error (verified at `a5830be`)
 
 - A generated wrapper whose command's package isn't installed raises

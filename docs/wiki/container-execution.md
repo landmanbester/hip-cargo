@@ -137,8 +137,9 @@ image's own install skips it, but nothing in the image reads it.
 - **Stale, silently:** no plugin hook fires on `git reset`, `git am`,
   `git update-ref` on the current branch, or the `--abort` of a rebase,
   cherry-pick or revert. The file keeps naming the image of where HEAD was,
-  and stimela and the fallback quietly run it, until the next commit,
-  checkout, merge or rebase. A hand edit lasts as long.
+  and stimela and the fallback quietly run it, until the next commit or
+  checkout, or the next merge, pull or rebase that changes something: one
+  that changes nothing fires no hook. A hand edit lasts as long.
 - **Missing, loudly:** `git clean -fdX` and `git stash --all` delete it. The
   cabs fail to load, and the reader raises.
 
@@ -276,8 +277,11 @@ branch filled in):
   an old commit never moves `:latest`. A commit from before the plugin fails
   with a clear message. There is no `:<branch>` tag.
 
-**While hip-cargo-plugins is private** it is pinned by git URL at a commit, in
-the build requirements and the dev group of hip-cargo and the template.
+**While hip-cargo-plugins is private** it is installed by git URL from its main
+branch, in the build requirements and the dev group of hip-cargo and the
+template, since the two are developed together. `uv.lock` records the commit
+the dev group resolved to, but the build requirements are not locked, so a
+build can take a newer plugin commit than the dev group has.
 hip-cargo's own `ci.yml` and `publish.yml` run a step before
 each `uv sync` or `uv build` that points the plugin's URL at the read-only
 token in the `HIP_CARGO_PLUGINS_SECRET` secret
