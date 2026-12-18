@@ -92,13 +92,13 @@ def wrap_demo(
             wrap_demo_core(**params)
             return
 
-    # Resolve container image from installed package metadata
+    # Resolve the container image.
     from hip_cargo.utils.config import get_container_image  # noqa: E402
     from hip_cargo.utils.runner import run_in_container  # noqa: E402
 
     image = get_container_image("fixture-pkg")
     if image is None:
-        raise RuntimeError("No Container URL in fixture-pkg metadata.")
+        raise RuntimeError("fixture-pkg is not installed, so its container image is unknown.")
 
     run_in_container(
         wrap_demo,
