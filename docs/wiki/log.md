@@ -3,12 +3,12 @@ type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
 timestamp: 2026-12-18
-last_verified_commit: cec0f3f
+last_verified_commit: d0d0c46
 ---
 
 # Wiki changelog
 
-## 2026-12-18 — `container-execution.md`: when a stale file is put right (verified at `cec0f3f`)
+## 2026-12-18 — `container-execution.md`: when a stale file is put right (verified at `d0d0c46`)
 
 - A merge, pull or rebase rewrites a stale image version file only when it
   changes something; one that changes nothing fires no hook.

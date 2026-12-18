@@ -4,7 +4,7 @@ title: Container execution and image lifecycle
 description: The image version file contract, derived tags and publish-container, the stale-file gaps and a missing image, migrating to 0.6.0, the container fallback runner, GPU passthrough and per-backend run-args.
 tags: [containers, runner, gpu, releases]
 timestamp: 2026-12-18
-last_verified_commit: cec0f3f
+last_verified_commit: d0d0c46
 ---
 
 # Container execution and image lifecycle
