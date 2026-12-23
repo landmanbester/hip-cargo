@@ -46,3 +46,7 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local agent setup. Commit AGENTS.md and .agents/rules/ as shared guidance.
+/CLAUDE.md
+/.claude/

@@ -60,7 +60,7 @@ def generate_cabs(
             skip=True,
         ),
     ] = False,
-):
+) -> None:
     """
     Generate Stimela cab definition from Python CLI function.
     """

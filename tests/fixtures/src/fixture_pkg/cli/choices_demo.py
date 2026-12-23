@@ -28,7 +28,7 @@ def choices_demo(
             help="Floating point precision.",
         ),
     ] = "double",
-):
+) -> None:
     """
     Fixture command exercising optional choices round-trip.
     """

@@ -27,7 +27,7 @@ def onboard(
             skip=True,
         ),
     ] = False,
-):
+) -> None:
     """
     Print setup instructions for CI/CD, PyPI publishing, and GitHub configuration.
     """

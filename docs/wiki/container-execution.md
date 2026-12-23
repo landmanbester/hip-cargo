@@ -3,8 +3,8 @@ type: reference
 title: Container execution and image lifecycle
 description: The _container_image.py contract, container fallback runner, GPU passthrough, per-backend run-args, and release tag mechanics.
 tags: [containers, runner, gpu, releases]
-timestamp: 2026-12-01
-last_verified_commit: 7941369
+timestamp: 2026-12-23
+last_verified_commit: 797b945
 ---
 
 # Container execution and image lifecycle
@@ -96,8 +96,12 @@ the template's move together), so bump the cap when uv moves past it; a newer uv
 with a warning, by fetching an in-range `uv_build`.
 
 The `hip-cargo init` templates (`templates/workflows/publish-container.yml`,
-`templates/claude/rules/architecture.md`, `templates/CLAUDE.md`,
-`templates/onboard_core.py`) carry the same lifecycle.
+`templates/agents/rules/architecture.md`, `templates/AGENTS.md`,
+`templates/onboard_core.py`) carry the same lifecycle by default.
+With `hip-cargo init --no-update-cabs`, the scaffold omits the GitHub App
+workflow and its setup instructions. The maintainer restores `latest` in a
+pull request after a release or branch image and includes the cabs generated
+by the pre-commit hook. Publishing and release hooks are unchanged.
 
 Gotcha: the `generate-cabs` pre-commit hook regenerates cab YAML with the
 locked hip-cargo (`uv run --no-sync`, as do tbump and `update-cabs`, so a

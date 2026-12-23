@@ -92,7 +92,12 @@ This creates a ready-to-use project directory with:
 - **License file** (MIT, Apache-2.0, or BSD-3-Clause)
 - **An `onboard` command** that prints step-by-step instructions for completing CI/CD setup
 
-The generated project includes an `onboard` command that guides you through the remaining setup steps:
+Pass `--no-update-cabs` to skip the GitHub App and its automated commits.
+CI, publishing, the cab pre-commit hook and the release hooks stay enabled.
+After a release or a branch image, the maintainer restores the `latest` tag
+and commits the regenerated cabs in a pull request.
+
+By default the generated project includes an `onboard` command that guides you through the remaining setup steps:
 
 ```bash
 cd my-project
@@ -124,6 +129,7 @@ Once setup is complete, you can delete the onboard command and start adding your
 | `--license-type` | `MIT` | License (MIT, Apache-2.0, BSD-3-Clause) |
 | `--cli-mode` | `multi` | `single` (one command) or `multi` (subcommands) |
 | `--default-branch` | `main` | Default git branch name |
+| `--update-cabs / --no-update-cabs` | enabled | Include the GitHub App workflow for automated cab updates |
 | `--project-dir` | `./<project-name>/` | Output directory |
 
 ### Transitioning an existing package
@@ -227,7 +233,7 @@ gh workflow run publish-container.yml --ref feat/x
 ```
 
 This is a manual, maintainer-only step; coding agents should never change the tag.
-You do not need to reset the tag before merging — the `update-cabs` workflow sets it back to `latest` on merge to `main`.
+When enabled, the `update-cabs` workflow resets the tag to `latest` on merge to `main`.
 During releases, `tbump` updates the tag to the semantic version (e.g. `0.1.8`) via its before-commit hooks.
 
 ### 3. Build and Push the Container Image Manually

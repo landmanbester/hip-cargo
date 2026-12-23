@@ -1,4 +1,4 @@
-# CLAUDE.md — Project Context
+# AGENTS.md — Project Context
 
 This project was bootstrapped with [`hip-cargo init`](https://github.com/landmanbester/hip-cargo).
 It is a **hip-cargo package**: a Python CLI whose commands are decorated so that
@@ -11,19 +11,17 @@ When working in this repo, treat the patterns in the rules below as load-bearing
 container fallback work. If you find yourself wanting to deviate, stop and check
 [hip-cargo's own docs](https://github.com/landmanbester/hip-cargo) first.
 
-*Note: Detailed architecture/domain logic, Python standards, and testing/CI
-rules have been modularized into the `.claude/rules/` directory for progressive
-disclosure. Read the relevant file before editing the matching files.*
+Read the relevant file in `.agents/rules/` before editing.
 
 | Rule file | Read it when editing |
 |---|---|
-| `.claude/rules/architecture.md` | `src/<PACKAGE_NAME>/**` — package layout, install modes, container fallback, cab generation. |
-| `.claude/rules/python-standards.md` | any `**/*.py` — type hints, lazy imports, Typer syntax, hip-cargo types. |
-| `.claude/rules/testing-and-ci.md` | `tests/**` or `.github/workflows/**` — round-trip tests, dev workflow, commits. |
+| `.agents/rules/architecture.md` | `src/<PACKAGE_NAME>/**` — package layout, install modes, container fallback, cab generation. |
+| `.agents/rules/python-standards.md` | any `**/*.py` — type hints, lazy imports, Typer syntax, hip-cargo types. |
+| `.agents/rules/testing-and-ci.md` | `tests/**` or `.github/workflows/**` — round-trip tests, dev workflow, commits. |
 
 **Never change the container image tag** (`CONTAINER_IMAGE` in
 `src/<PACKAGE_NAME>/_container_image.py`, or the `image:` line in `cabs/*.yml`).
-The maintainer sets it by hand — see `.claude/rules/architecture.md`.
+The maintainer sets it by hand — see `.agents/rules/architecture.md`.
 
 ---
 

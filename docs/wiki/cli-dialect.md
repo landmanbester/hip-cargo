@@ -3,8 +3,8 @@ type: reference
 title: The CLI dialect
 description: Which typer constructs a CLI module may use, why the set is closed, and where the parser enforces it.
 tags: [generate-cabs, generate-function, typer, introspector, round-trip]
-timestamp: 2026-11-17
-last_verified_commit: 359c0ac
+timestamp: 2026-12-23
+last_verified_commit: 797b945
 ---
 
 # The CLI dialect
@@ -31,6 +31,10 @@ with no cab representation cannot survive the round trip, so it is not part of
 the dialect. This is a design decision, not a missing feature.
 
 ## The dialect
+
+`generate-function` annotates the CLI wrapper with `-> None` because it discards
+the core function's return value. After upgrading from 0.5.0, regenerate the
+CLI modules from their cabs to keep the byte-for-byte check passing (#154).
 
 | Construct | Status |
 |---|---|

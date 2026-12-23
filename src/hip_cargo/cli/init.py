@@ -96,6 +96,13 @@ def init(
             rich_help_panel="Inputs",
         ),
     ] = False,
+    update_cabs: Annotated[
+        bool,
+        typer.Option(
+            help="Include the GitHub App workflow that resets cab image tags on merge.",
+            rich_help_panel="Inputs",
+        ),
+    ] = True,
     project_dir: Annotated[
         Directory | None,
         typer.Option(
@@ -125,7 +132,7 @@ def init(
             skip=True,
         ),
     ] = False,
-):
+) -> None:
     """
     Initialize a new hip-cargo project with scaffolding and Stimela cab support.
     """
@@ -141,6 +148,7 @@ def init(
         cli_mode=cli_mode,
         default_branch=default_branch,
         auto_changelog=auto_changelog,
+        update_cabs=update_cabs,
         project_dir=project_dir,
     )
 

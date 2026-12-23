@@ -21,6 +21,7 @@ def init(
     default_branch: str = "main",
     auto_changelog: bool = False,
     project_dir: Path | None = None,
+    update_cabs: bool = True,
 ) -> None:
     """Initialize a new hip-cargo project.
 
@@ -37,6 +38,7 @@ def init(
         default_branch: Default git branch name.
         auto_changelog: Enable git-cliff changelog and conventional commit enforcement.
         project_dir: Output directory (defaults to ./<project_name>/).
+        update_cabs: Include the GitHub App workflow that resets cab image tags on merge.
     """
     # Derive values
     project_name = Path(project_name).expanduser().resolve()
@@ -86,16 +88,16 @@ def init(
         project_dir / "tests",
         project_dir / ".github" / "workflows",
         project_dir / ".devcontainer",
-        project_dir / ".claude" / "rules",
+        project_dir / ".agents" / "rules",
     ]:
         d.mkdir(parents=True, exist_ok=True)
 
     # Write template files
-    _write_template("CLAUDE.md", project_dir / "CLAUDE.md", subs)
+    _write_template("AGENTS.md", project_dir / "AGENTS.md", subs)
     for rule in ("architecture", "python-standards", "testing-and-ci"):
         _write_template(
-            f"claude/rules/{rule}.md",
-            project_dir / ".claude" / "rules" / f"{rule}.md",
+            f"agents/rules/{rule}.md",
+            project_dir / ".agents" / "rules" / f"{rule}.md",
             subs,
         )
     _write_template("pyproject.toml", project_dir / "pyproject.toml", subs)
@@ -116,7 +118,8 @@ def init(
     _write_template(
         "workflows/publish-container.yml", project_dir / ".github" / "workflows" / "publish-container.yml", subs
     )
-    _write_template("workflows/update-cabs.yml", project_dir / ".github" / "workflows" / "update-cabs.yml", subs)
+    if update_cabs:
+        _write_template("workflows/update-cabs.yml", project_dir / ".github" / "workflows" / "update-cabs.yml", subs)
 
     # CLI __init__.py based on cli_mode
     cli_template = "cli_single.py" if cli_mode == "single" else "cli_multi.py"
@@ -124,7 +127,8 @@ def init(
 
     # Onboard CLI and core
     _write_template("onboard_cli.py", src_pkg / "cli" / "onboard.py", subs)
-    _write_template("onboard_core.py", src_pkg / "core" / "onboard.py", subs)
+    setup = _read_template("onboard_app.txt" if update_cabs else "onboard_manual.txt")
+    _write_template("onboard_core.py", src_pkg / "core" / "onboard.py", {"<CAB_UPDATE_SETUP>": setup.rstrip(), **subs})
 
     # License file
     license_file_map = {
@@ -165,15 +169,7 @@ def init(
     _write_file(project_dir / "tests" / "__init__.py", "")
     _write_template("test_roundtrip.py", project_dir / "tests" / "test_roundtrip.py", subs)
     _write_template("test_extras.py", project_dir / "tests" / "test_extras.py", subs)
-    _write_file(
-        project_dir / "tests" / "test_install.py",
-        f"def test_import():\n"
-        f"    import {package_name}\n\n"
-        f'    assert hasattr({package_name}, "__version__")\n\n\n'
-        f"def test_version_is_string():\n"
-        f"    from {package_name} import __version__\n\n"
-        f"    assert isinstance(__version__, str)\n",
-    )
+    _write_template("test_install.py", project_dir / "tests" / "test_install.py", subs)
     _write_file(
         project_dir / "README.md",
         f"# {project_name}\n\n"

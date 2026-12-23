@@ -3,8 +3,8 @@ type: reference
 title: Path types and remote URIs
 description: UPath-backed File/Directory/MS/URI types, remote object-store handling, credential forwarding, and fsspec extras.
 tags: [paths, upath, s3, gcs, azure, fsspec]
-timestamp: 2026-11-17
-last_verified_commit: aeaaa4a
+timestamp: 2026-12-23
+last_verified_commit: 797b945
 ---
 
 # Path types and remote URIs
@@ -29,7 +29,7 @@ package's `core/` does with the `UPath`. A `core/` built on `os.*`, `open()`,
 and in the container fallback, which runs the same code. Seen in
 talonmyburgh/jackknify#7, where generated wrappers led to a README claiming URI
 support that `core/` did not have. The scaffolded
-`.claude/rules/architecture.md` now says to check `core/` before claiming it.
+`.agents/rules/architecture.md` now says to check `core/` before claiming it.
 
 Codegen contract: for these four types the generator emits
 `parser=parse_upath` (never `parser=Path`) in `typer.Option(...)` and adds

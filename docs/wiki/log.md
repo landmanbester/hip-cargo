@@ -2,11 +2,17 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-01
-last_verified_commit: 7941369
+timestamp: 2026-12-23
+last_verified_commit: 797b945
 ---
 
 # Wiki changelog
+
+## 2026-12-23 — Scaffolding and CLI wrappers (verified at `797b945`)
+
+- `container-execution.md` and `remote-uris.md` describe the shared agent rules (#156).
+- `container-execution.md` covers opting out of automated cab updates (#47).
+- `cli-dialect.md` records the generated `-> None` annotation and the need to regenerate existing wrappers (#154).
 
 ## 2026-12-01 — `container-execution.md`: changelog issue references (verified at `7941369`)
 

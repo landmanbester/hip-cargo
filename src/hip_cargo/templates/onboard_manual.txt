@@ -1,0 +1,7 @@
+  Step 4: Maintain cab image tags in your pull requests
+────────────────────────────────────────────────────────────────────────────────
+
+  This project has no automated cab update workflow. After a release or
+  before merging a branch with a custom image, restore the tag to "latest"
+  in src/<PACKAGE_NAME>/_container_image.py and commit the regenerated cabs
+  with it. The pre-commit hook regenerates the cabs for you.
