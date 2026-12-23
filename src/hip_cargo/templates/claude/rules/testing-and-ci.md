@@ -83,6 +83,15 @@ too. There is no `docker` entry, as Dependabot has no Docker security updates.
 Security updates fire only when the repository's Dependabot alerts and security
 updates settings are on.
 
+Keep dev tools unused on Python 3.10 (including pre-commit and tbump) behind
+`python_version >= '3.11'`. This lets uv resolve their dependencies when a
+fix requires a newer Python. Dependabot can still reject the fix against
+`requires-python` before considering markers. If that happens, run
+`uv lock --upgrade-package <name>` by hand and commit the updated lock.
+Check every split in the lock. If the fix needs a particular patch release,
+such as 3.11.5, an older split may still need a narrower marker using
+`python_full_version`.
+
 **Keep the image's uv current.** The `Dockerfile` takes uv from a named stage
 (`FROM ghcr.io/astral-sh/uv:<x.y.z> AS uv`); never turn it back into
 `COPY --from=<image>`, which hides the version. Bump it by hand: the

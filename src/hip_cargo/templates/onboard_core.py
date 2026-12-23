@@ -129,7 +129,7 @@ Follow these steps to complete the CI/CD and publishing setup for your project.
   Step 6: Make Your First Release
 ────────────────────────────────────────────────────────────────────────────────
 
-  When you're ready to publish to PyPI:
+  To publish to PyPI, use Python 3.11 or newer and run
 
     uv run tbump <INITIAL_VERSION>
 

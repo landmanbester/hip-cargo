@@ -626,6 +626,10 @@ This project uses:
 
 ### Setting Up Development Environment
 
+Use Python 3.11 or newer for pre-commit, tbump and ipdb. Python 3.10 can still
+run the test suite and Ruff. When `hip-cargo init` creates a Python 3.10
+environment, it skips installing Git hooks.
+
 ```bash
 # Clone the repository
 git clone https://github.com/landmanbester/hip-cargo.git

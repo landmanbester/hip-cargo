@@ -83,6 +83,22 @@ def test_build_backend_constraint_matches():
     assert template == own
 
 
+@pytest.mark.parametrize("project", [TEMPLATES, ROOT], ids=["template", "own"])
+def test_dev_tools_on_python_310(project: Path) -> None:
+    """Keep pre-commit's filelock dependency off 3.10 while preserving the scaffold's init tools."""
+    from packaging.requirements import Requirement
+
+    dev = tomllib.loads((project / "pyproject.toml").read_text())["dependency-groups"]["dev"]
+    requirements = [Requirement(req) for req in dev]
+
+    def enabled(version: str) -> set[str]:
+        env = {"python_version": version, "python_full_version": f"{version}.0"}
+        return {req.name for req in requirements if not req.marker or req.marker.evaluate(env)}
+
+    assert enabled("3.10") == ({"pytest", "ruff"} if project == TEMPLATES else set())
+    assert {"pre-commit", "tbump"} <= enabled("3.11")
+
+
 def test_precommit_revs_match():
     from hip_cargo.core.init import _CONVENTIONAL_PRECOMMIT_BLOCK
 

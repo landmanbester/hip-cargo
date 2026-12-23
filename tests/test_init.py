@@ -135,6 +135,11 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
         # CI matrix legs must run on their own interpreter, not .python-version (#97).
         assert "UV_PYTHON: ${{ matrix.python-version }}" in (project_dir / ".github/workflows/ci.yml").read_text()
 
+        # CI sets UV_PYTHON to each matrix leg, overriding the scaffold's .python-version.
+        hook_tool = "Scripts/pre-commit.exe" if os.name == "nt" else "bin/pre-commit"
+        has_pre_commit = (project_dir / ".venv" / hook_tool).exists()
+        assert (project_dir / ".git" / "hooks" / "pre-commit").exists() == has_pre_commit
+
         # Verify ruff format check passes (no files would be reformatted)
         result = subprocess.run(
             ["uv", "run", "ruff", "format", "--check", "."],
