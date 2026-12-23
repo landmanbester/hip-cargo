@@ -49,7 +49,7 @@ def yaml_emission_demo(
             help="Note: don't quote this. It has a second sentence.",
         ),
     ] = "c",
-):
+) -> None:
     """
     Fixture command exercising signed defaults and colons in info fields.
     """

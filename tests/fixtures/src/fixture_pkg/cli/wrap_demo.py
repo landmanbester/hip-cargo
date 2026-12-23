@@ -64,7 +64,7 @@ def wrap_demo(
             skip=True,
         ),
     ] = False,
-):
+) -> None:
     """
     Render a dataset to an image.
     """

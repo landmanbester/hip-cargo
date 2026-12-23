@@ -53,7 +53,7 @@ def generate_schemas(
             skip=True,
         ),
     ] = False,
-):
+) -> None:
     """
     Generate Pydantic schemas of tunable parameters from Python CLI modules.
     """

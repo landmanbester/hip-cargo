@@ -41,7 +41,7 @@ def tunable_demo(
             rich_help_panel="Inputs",
         ),
     ] = "default",
-):
+) -> None:
     """
     Fixture command exercising tunable parameter round-trip.
     """

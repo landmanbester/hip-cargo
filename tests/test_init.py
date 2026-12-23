@@ -1,5 +1,6 @@
 """Tests for the hip-cargo init command."""
 
+import json
 import os
 import re
 import subprocess
@@ -15,6 +16,7 @@ PY_TEMPLATES = {
     "cli_multi.py": "src/{pkg}/cli/__init__.py",
     "onboard_cli.py": "src/{pkg}/cli/onboard.py",
     "onboard_core.py": "src/{pkg}/core/onboard.py",
+    "test_install.py": "tests/test_install.py",
     "test_roundtrip.py": "tests/test_roundtrip.py",
     "test_extras.py": "tests/test_extras.py",
 }
@@ -53,6 +55,34 @@ def test_python_template_is_already_ruff_clean(tmp_path: Path, template: str, pk
         assert result.returncode == 0, f"{template}: `{' '.join(command)}` failed:\n{result.stdout}{result.stderr}"
 
 
+@pytest.mark.parametrize("automated", [True, False])
+def test_init_cab_update_workflow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, automated: bool) -> None:
+    """Only the automatic setup needs the App, secrets and branch protection bypass."""
+    from typer.testing import CliRunner
+
+    from hip_cargo.cli import app
+
+    monkeypatch.chdir(tmp_path)
+    # Inspect the rendered files without installing dependencies or creating a repository.
+    monkeypatch.setattr(subprocess, "run", lambda args, **kwargs: subprocess.CompletedProcess(args, 0, stdout=""))
+    args = ["init", "--project-name", "demo", "--github-user", "dev", "--default-branch", "stable"]
+    if not automated:
+        args.append("--no-update-cabs")
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+
+    project = tmp_path / "demo"
+    workflows = project / ".github/workflows"
+    assert (workflows / "update-cabs.yml").exists() == automated
+    for name in ("ci.yml", "publish.yml", "publish-container.yml"):
+        assert (workflows / name).exists()
+    guide = (project / "src/demo/core/onboard.py").read_text()
+    for term in ("GitHub App", "APP_PRIVATE_KEY", "bypass list", "On merge to stable"):
+        assert (term in guide) == automated
+    assert ("restore the tag" in guide) == (not automated)
+    assert not re.findall(r"<[A-Z][A-Z_]+>", guide)
+
+
 @pytest.mark.slow
 def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify that hip-cargo init generates a project that passes ruff format and lint checks."""
@@ -88,7 +118,10 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
             "pyproject.toml",
             "tbump.toml",
             "Dockerfile",
-            "CLAUDE.md",
+            "AGENTS.md",
+            ".agents/rules/architecture.md",
+            ".agents/rules/python-standards.md",
+            ".agents/rules/testing-and-ci.md",
             ".gitignore",
             ".pre-commit-config.yaml",
             "LICENSE",
@@ -113,15 +146,34 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
         for filepath in expected_files:
             assert (project_dir / filepath).exists(), f"Missing scaffold file: {filepath}"
 
+        guide = (project_dir / "AGENTS.md").read_text()
+        for rule in (project_dir / ".agents/rules").glob("*.md"):
+            assert rule.relative_to(project_dir).as_posix() in guide
+        assert not (project_dir / "CLAUDE.md").exists()
+        assert not (project_dir / ".claude").exists()
+        ignored = subprocess.run(
+            ["git", "check-ignore", "CLAUDE.md", ".claude/rules"],
+            cwd=project_dir,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert ignored.stdout.splitlines() == ["CLAUDE.md", ".claude/rules"]
+
+        devcontainer = json.loads((project_dir / ".devcontainer/devcontainer.json").read_text())
+        assert "uv sync --all-groups --all-extras" in devcontainer["postCreateCommand"]
+        assert "pytestmark = pytest.mark.unit" in (project_dir / "tests/test_install.py").read_text()
+        assert "def onboard() -> None:" in (project_dir / f"src/{pkg}/core/onboard.py").read_text()
+
         # GPU / RUN_ARGS knobs are scaffolded (commented) for discoverability.
         container_image = (project_dir / f"src/{pkg}/_container_image.py").read_text()
         assert "CONTAINER_IMAGE = " in container_image
         assert "# GPU = True" in container_image
         assert "RUN_ARGS_APPTAINER" in container_image
 
-        # Markdown is excluded from ruff so the aligned comments in CLAUDE.md survive (#95).
+        # Markdown is excluded from ruff so the aligned comments in architecture.md survive (#95).
         assert 'extend-exclude = ["*.md"]' in (project_dir / "pyproject.toml").read_text()
-        assert "GPU = True                  #" in (project_dir / ".claude/rules/architecture.md").read_text()
+        assert "GPU = True                  #" in (project_dir / ".agents/rules/architecture.md").read_text()
 
         # Every template placeholder is substituted, and hip-cargo is floored at this release.
         from hip_cargo import __version__

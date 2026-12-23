@@ -62,7 +62,7 @@ def generate_function(
             skip=True,
         ),
     ] = False,
-):
+) -> None:
     """
     Generate Python function from Stimela cab definition.
     """

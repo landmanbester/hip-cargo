@@ -364,7 +364,7 @@ def generate_function(cab_file: Path, output_file: Path, config_file: Path | Non
         lines.append("        ),")
         lines.append("    ] = False,")
 
-    lines.append("):")
+    lines.append(") -> None:")
 
     # Format docstring with proper spacing
     if info:

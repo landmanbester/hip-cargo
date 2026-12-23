@@ -41,7 +41,7 @@ The same file checks two contracts the round trip cannot see:
   `cli/__init__.py` round-trips fine but is invisible on the CLI. This one
   imports the CLI app, which the lightweight install provides.
 
-Both scaffolded test files set `pytestmark = pytest.mark.unit`, so `pytest -m
+All scaffolded test files set `pytestmark = pytest.mark.unit`, so `pytest -m
 unit` keeps them. Mark new test files too: `--strict-markers` rejects unknown
 markers, but an unmarked file is silently deselected by `-m`.
 
@@ -128,5 +128,5 @@ raise the cap to the next minor in the same change.
 - Use [Conventional Commits](https://www.conventionalcommits.org/):
   `<type>: <description>` (`feat`, `fix`, `refactor`, `perf`, `docs`, `test`,
   `ci`, `deps`, `chore`). Imperative mood, first line under 72 chars.
-- The `update-cabs` bot tags its commit `[skip checks]` so its own push does
+- The optional `update-cabs` bot tags its commit `[skip checks]` so its own push does
   not re-trigger it; **do not** add that tag to human commits.

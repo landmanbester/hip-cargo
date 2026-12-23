@@ -1,0 +1,42 @@
+  Step 4: Create a GitHub App (for Automated Cab Updates)
+────────────────────────────────────────────────────────────────────────────────
+
+  The update-cabs workflow needs to push commits to the repository. A GitHub
+  App is required so these commits can bypass branch protection rules.
+
+  a) Create the app:
+
+     Go to: https://github.com/settings/apps → "New GitHub App"
+
+     Settings:
+       Name:        <PROJECT_NAME>-bot (or any name you like)
+       Homepage:    <GITHUB_URL>
+       Webhook:     Uncheck "Active" (not needed)
+       Permissions: Repository → Contents → Read & write
+       Where:       Only on this account
+
+  b) Generate a private key:
+
+     On the app page → "Generate a private key"
+     Save the downloaded .pem file.
+
+  c) Install the app on your repository:
+
+     On the app page → "Install App" → Select your repository.
+
+  d) Add secrets to your repository:
+
+     Go to: https://github.com/<GITHUB_USER>/<PROJECT_NAME>/settings/secrets/actions
+
+     Add two secrets:
+       APP_CLIENT_ID   → The Client ID shown on the app's settings page
+       APP_PRIVATE_KEY → The contents of the .pem file you downloaded
+
+  On merge to <DEFAULT_BRANCH>, the update-cabs workflow automatically:
+
+    - Resets the CONTAINER_IMAGE tag to "latest"
+    - Regenerates cab definitions
+    - Commits _container_image.py and cab YAML files
+
+  In the next step, add this App to the ruleset bypass list so it can push
+  the automated cab updates.

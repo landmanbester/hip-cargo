@@ -86,6 +86,13 @@ cabs:
         default: false
         metadata:
           rich_help_panel: Inputs
+      update-cabs:
+        info:
+          Include the GitHub App workflow that resets cab image tags on merge.
+        dtype: bool
+        default: true
+        metadata:
+          rich_help_panel: Inputs
     outputs:
       project-dir:
         dtype: Directory

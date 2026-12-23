@@ -1,4 +1,4 @@
-def onboard():
+def onboard() -> None:
     """Print setup instructions for CI/CD, PyPI publishing, and GitHub configuration."""
     print(
         """
@@ -63,39 +63,7 @@ Follow these steps to complete the CI/CD and publishing setup for your project.
   Click "New environment" and name it: pypi
 
 ────────────────────────────────────────────────────────────────────────────────
-  Step 4: Create a GitHub App (for Automated Cab Updates)
-────────────────────────────────────────────────────────────────────────────────
-
-  The update-cabs workflow needs to push commits to the repository. A GitHub
-  App is required so these commits can bypass branch protection rules.
-
-  a) Create the app:
-
-     Go to: https://github.com/settings/apps → "New GitHub App"
-
-     Settings:
-       Name:        <PROJECT_NAME>-bot (or any name you like)
-       Homepage:    <GITHUB_URL>
-       Webhook:     Uncheck "Active" (not needed)
-       Permissions: Repository → Contents → Read & write
-       Where:       Only on this account
-
-  b) Generate a private key:
-
-     On the app page → "Generate a private key"
-     Save the downloaded .pem file.
-
-  c) Install the app on your repository:
-
-     On the app page → "Install App" → Select your repository.
-
-  d) Add secrets to your repository:
-
-     Go to: https://github.com/<GITHUB_USER>/<PROJECT_NAME>/settings/secrets/actions
-
-     Add two secrets:
-       APP_CLIENT_ID   → The Client ID shown on the app's settings page
-       APP_PRIVATE_KEY → The contents of the .pem file you downloaded
+<CAB_UPDATE_SETUP>
 
 ────────────────────────────────────────────────────────────────────────────────
   Step 5: Set Up Branch Protection
@@ -118,10 +86,6 @@ Follow these steps to complete the CI/CD and publishing setup for your project.
         runs on pull requests only, so a PR must be tested against the
         current <DEFAULT_BRANCH>, not the one it was branched from
       - Block force pushes
-
-    Bypass list:
-      - Add your GitHub App (created in Step 4) so it can push
-        automated cab updates
 
   Make sure to click "Create" to save the ruleset.
 
@@ -160,12 +124,6 @@ Follow these steps to complete the CI/CD and publishing setup for your project.
     2. Build and push that image on demand:
 
          gh workflow run publish-container.yml --ref feat/x
-
-  On merge to <DEFAULT_BRANCH>, the update-cabs workflow automatically:
-
-    - Resets the CONTAINER_IMAGE tag to "latest"
-    - Regenerates cab definitions
-    - Commits _container_image.py and cab YAML files
 
   During releases, tbump updates the tag to the semantic version
   (e.g. 0.1.0) via its before-commit hooks.
