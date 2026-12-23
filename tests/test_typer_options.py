@@ -1,5 +1,6 @@
 """Runtime behaviour of the options emitted by generate-function."""
 
+import re
 from typing import Annotated, get_args
 
 import pytest
@@ -46,12 +47,18 @@ def demo(
     print("called", paths, names, labels, [str(f) for f in files or []])
 
 
+def _plain(output: str) -> str:
+    """Typer on GitHub Actions inserts ANSI styling inside flags and metavars."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", output)
+
+
 @pytest.mark.parametrize("value", ["", " ", "a,", ",b", "a,,b", "a,  ,b"])
 def test_list_str_rejects_empty_items(value: str) -> None:
     result = CliRunner().invoke(app, ["--paths", value])
     assert result.exit_code == 2
-    assert "--paths" in result.output and "Empty list items" in result.output
-    assert "called" not in result.output
+    output = _plain(result.output)
+    assert "--paths" in output and "Empty list items" in output
+    assert "called" not in output
 
 
 @pytest.mark.parametrize(
@@ -60,8 +67,9 @@ def test_list_str_rejects_empty_items(value: str) -> None:
 def test_list_str_rejects_repeated_options(args: list[str]) -> None:
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 2
-    assert args[0].split("=")[0] in result.output and "comma-separated" in result.output
-    assert "called" not in result.output
+    output = _plain(result.output)
+    assert args[0].split("=")[0] in output and "comma-separated" in output
+    assert "called" not in output
 
 
 def test_list_str_preserves_defaults_and_other_list_options() -> None:
@@ -88,17 +96,19 @@ def test_list_str_checks_defaults_when_invoked() -> None:
 
     result = CliRunner().invoke(invalid, [])
     assert result.exit_code == 2
-    assert "--paths" in result.output and "Empty list items" in result.output
+    output = _plain(result.output)
+    assert "--paths" in output and "Empty list items" in output
     assert CliRunner().invoke(invalid, ["--paths=a"]).exit_code == 0
 
 
 def test_short_help_for_all_custom_types() -> None:
     result = CliRunner().invoke(app, ["--help"])
     assert result.exit_code == 0, result.output
-    assert "hip_cargo" not in result.output
+    output = _plain(result.output)
+    assert "hip_cargo" not in output
     for name in ("File", "Directory", "MS", "URI", "ListInt", "ListFloat", "ListStr"):
-        assert f"<{name}>" in result.output
-    assert "CUSTOM" in result.output
+        assert f"<{name}>" in output
+    assert "CUSTOM" in output
 
 
 @pytest.mark.parametrize("variable", ["HC_TEST_PATHS", "HC_TEST_EXPLICIT"])
