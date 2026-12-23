@@ -2,11 +2,15 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-01
-last_verified_commit: 7941369
+timestamp: 2026-12-23
+last_verified_commit: 797b945
 ---
 
 # Wiki changelog
+
+## 2026-12-23 — `container-execution.md` (verified at `797b945`)
+
+- Extras preflight accepts alternative distributions that provide the requested module (#180).
 
 ## 2026-12-01 — `container-execution.md`: changelog issue references (verified at `7941369`)
 

@@ -13,8 +13,9 @@ import platform
 import re
 import sys
 import warnings
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from functools import cache
 from importlib import metadata
 
 from packaging.requirements import Requirement
@@ -76,8 +77,11 @@ def check_extra(dist_name: str, extra: str) -> ExtraStatus:
         status.supported = False
         return status
     seen = {(canonicalize_name(dist_name), canonicalize_name(extra))}
+    # Scanning all installed packages is expensive. Do it only on the first
+    # miss, and keep the result local to this check (including nested extras).
+    providers = cache(metadata.packages_distributions)
     for req in applicable:
-        _check_requirement(req, dist_name, status, seen)
+        _check_requirement(req, dist_name, status, seen, providers)
     return status
 
 
@@ -100,28 +104,52 @@ def _requirements_of(requires: list[str], extra: str) -> tuple[list[Requirement]
     return members, applicable
 
 
-def _check_requirement(req: Requirement, root: str, status: ExtraStatus, seen: set[tuple[str, str]]) -> None:
-    label = req.name + (f"[{','.join(sorted(req.extras))}]" if req.extras else "") + str(req.specifier)
+def _installed_version(name: str, providers: Callable[[], dict[str, list[str]]]) -> tuple[str, str] | None:
+    """Prefer the requested wheel, then try wheels providing its import package."""
     try:
-        installed = metadata.version(req.name)
+        return name, metadata.version(name)
     except metadata.PackageNotFoundError:
+        pass
+
+    # Alternative wheels such as onnxruntime-gpu provide the same import.
+    module = canonicalize_name(name).replace("-", "_")
+    for provider in providers().get(module, []):
+        try:
+            return provider, metadata.version(provider)
+        except metadata.PackageNotFoundError:
+            continue
+    return None
+
+
+def _check_requirement(
+    req: Requirement,
+    root: str,
+    status: ExtraStatus,
+    seen: set[tuple[str, str]],
+    providers: Callable[[], dict[str, list[str]]],
+) -> None:
+    label = req.name + (f"[{','.join(sorted(req.extras))}]" if req.extras else "") + str(req.specifier)
+    match = _installed_version(req.name, providers)
+    if match is None:
         status.missing.append((req.name, label))
         return
-    if canonicalize_name(req.name) != canonicalize_name(root):
+    name, installed = match
+    if canonicalize_name(name) != canonicalize_name(root):
         status.installed_any = True
     if not _satisfies(req, installed):
-        status.mismatched.append(f"{label} (found {installed})")
+        found = installed if name == req.name else f"{name} {installed}"
+        status.mismatched.append(f"{label} (found {found})")
     for sub_extra in sorted(req.extras):
-        key = (canonicalize_name(req.name), canonicalize_name(sub_extra))
+        key = (canonicalize_name(name), canonicalize_name(sub_extra))
         if key in seen:
             continue
         seen.add(key)
         try:
-            requires = metadata.requires(req.name) or []
+            requires = metadata.requires(name) or []
         except metadata.PackageNotFoundError:
             continue
         for sub_req in _requirements_of(requires, sub_extra)[1]:
-            _check_requirement(sub_req, root, status, seen)
+            _check_requirement(sub_req, root, status, seen, providers)
 
 
 def _satisfies(req: Requirement, installed: str) -> bool:
