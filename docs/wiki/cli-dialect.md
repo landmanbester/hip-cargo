@@ -3,8 +3,8 @@ type: reference
 title: The CLI dialect
 description: Which typer constructs a CLI module may use, why the set is closed, and where the parser enforces it.
 tags: [generate-cabs, generate-function, typer, introspector, round-trip]
-timestamp: 2026-11-17
-last_verified_commit: 359c0ac
+timestamp: 2026-12-23
+last_verified_commit: 797b945
 ---
 
 # The CLI dialect
@@ -50,6 +50,25 @@ then fail the round trip as a line diff, one step removed from the cause. The ca
 still records `policies.positional: true` for every required input — under
 `flavour: python` that describes how stimela calls the *core function*, not how
 the CLI parses argv.
+
+## Runtime options
+
+`@stimela_cab` calls `utils/_typer_options.py` to give Typer a signature with
+short metavars for hip-cargo's seven NewTypes, preserving explicit metavars
+(#168). The adapter copies option metadata. The original annotations remain
+available to the runner and the source still round-trips without regeneration.
+
+For `ListStr` with `parser=parse_list_str`, Typer sees a `list[str]` option
+and a callback. A scalar parser would only see the last occurrence. The
+callback rejects repeated flags, then parses a single comma-separated value
+(#167). List defaults retain literal commas and spaces. The parser rejects
+empty and whitespace-only items, including in pre-parsed lists (#166).
+Stimela's Python flavour calls the core directly, so validation of recipe
+values belongs in the core.
+
+The adapter targets the ordinary annotations emitted by `generate-function`.
+It leaves string annotations unevaluated and preserves custom callbacks.
+See `tests/test_typer_options.py`.
 
 ## Enforcement
 

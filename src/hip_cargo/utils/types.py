@@ -38,14 +38,25 @@ def parse_list_float(value: str | list[float]) -> list[float]:
     return [float(x.strip()) for x in value.split(",")]
 
 
+def _split_list_str(value: str) -> list[str]:
+    """Split strings without validating defaults until the command runs."""
+    return [item.strip() for item in value.split(",")]
+
+
 def parse_list_str(value: str | list[str]) -> list[str]:
     """Parse a comma-separated string into a list of strings.
 
-    List values (e.g. an already-parsed default) pass through untouched.
+    List defaults retain their original spelling, including literal commas.
+
+    Raises:
+        typer.BadParameter: An item is empty or whitespace only.
     """
-    if isinstance(value, list):
-        return value
-    return [x.strip() for x in value.split(",")]
+    items = value if isinstance(value, list) else _split_list_str(value)
+    if any(not item.strip() for item in items):
+        from typer import BadParameter
+
+        raise BadParameter("Empty list items are not allowed.")
+    return items
 
 
 def parse_upath(value: str) -> UPath:
