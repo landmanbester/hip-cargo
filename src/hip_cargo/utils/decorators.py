@@ -20,6 +20,8 @@ def stimela_cab(
     """
 
     def decorator(func: Callable) -> Callable:
+        from hip_cargo.utils._typer_options import configure_typer_options
+
         # Store metadata on the function object
         func.__stimela_cab_config__ = {
             "name": name,
@@ -27,6 +29,8 @@ def stimela_cab(
             "policies": policies or {},
             **kwargs,
         }
+
+        configure_typer_options(func)
         return func
 
     return decorator

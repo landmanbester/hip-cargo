@@ -5,6 +5,7 @@ temporary ``sys.path`` entry, so nothing real is installed or imported.
 """
 
 import sys
+from importlib import metadata
 from pathlib import Path
 from typing import Annotated, Any
 from unittest.mock import MagicMock, patch
@@ -64,6 +65,35 @@ def test_a_fully_installed_extra_passes(site: Path) -> None:
     )
     assert check_extra("hcx-demo", "full") == ExtraStatus(installed_any=True)
     require_extras("hcx-demo", ["full"])
+
+
+def test_alternative_distribution_provides_the_requested_module(site: Path) -> None:
+    install(site, "hcx-demo", requires=[f"HCX.runtime>=1.20; {FULL}"], extras=["full"])
+    install(site, "hcx-runtime-gpu", "1.32")
+    (site / "hcx_runtime_gpu-1.32.dist-info" / "top_level.txt").write_text("hcx_runtime\n")
+    assert check_extra("hcx-demo", "full") == ExtraStatus(installed_any=True)
+
+
+def test_alternative_version_warns_and_exact_distribution_takes_priority(site: Path) -> None:
+    install(site, "hcx-demo", requires=[f"hcx-runtime>=1.20; {FULL}"], extras=["full"])
+    install(site, "hcx-runtime-gpu", "1.19")
+    (site / "hcx_runtime_gpu-1.19.dist-info" / "top_level.txt").write_text("hcx_runtime\n")
+    with pytest.warns(UserWarning, match=r"hcx-runtime>=1.20 \(found hcx-runtime-gpu 1.19\)"):
+        require_extras("hcx-demo", ["full"])
+
+    install(site, "hcx-runtime", "1.20")
+    with patch.object(metadata, "packages_distributions") as providers:
+        assert check_extra("hcx-demo", "full") == ExtraStatus(installed_any=True)
+        providers.assert_not_called()
+
+
+def test_follow_provider_extras_and_scan_once_for_all_missing_packages(site: Path) -> None:
+    install(site, "hcx-demo", requires=[f"hcx-runtime[cuda]; {FULL}", f"hcx-absent; {FULL}"], extras=["full"])
+    install(site, "hcx-runtime-gpu", requires=['hcx-driver; extra == "cuda"'], extras=["cuda"])
+    with patch.object(metadata, "packages_distributions", return_value={"hcx_runtime": ["hcx-runtime-gpu"]}) as scan:
+        status = check_extra("hcx-demo", "full")
+    scan.assert_called_once_with()
+    assert status.missing == [("hcx-driver", "hcx-driver"), ("hcx-absent", "hcx-absent")]
 
 
 def test_an_extra_with_nothing_installed_says_so_briefly(site: Path) -> None:

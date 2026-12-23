@@ -594,6 +594,13 @@ def my_func(
 - The introspector maps these types to the correct Stimela dtypes (`List[int]`, `List[float]`, `List[str]`)
 - The reverse generator (`generate-function`) automatically uses these types when it encounters a `List[int]`/`List[float]`/`List[str]` dtype in a cab YAML
 
+Pass a `ListStr` option once, as in `--paths a,b`. Generated commands reject
+repeated options (`--paths a --paths b`) and empty or whitespace-only items
+(`--paths 'a,'` or `--paths ''`) with exit code 2 before running the command.
+Stimela's Python flavour calls the core directly. If empty entries would
+be unsafe there, call `parse_list_str(paths)` in the core to validate the
+list supplied by the recipe.
+
 ### Custom Stimela types via `NewType`
 
 Stimela has its own type system (`File`, `Directory`, `MS`, `URI`) that doesn't map 1:1 to Python types.

@@ -2,11 +2,15 @@
 type: log
 title: Wiki changelog
 description: Chronological record of wiki updates.
-timestamp: 2026-12-01
-last_verified_commit: 7941369
+timestamp: 2026-12-23
+last_verified_commit: 797b945
 ---
 
 # Wiki changelog
+## 2026-12-23 — CLI options and extras (verified at `797b945`)
+
+- `cli-dialect.md` covers empty entries, repeated `ListStr` options and help text (#166, #167, #168).
+- `container-execution.md` describes alternative providers of the requested module (#180).
 
 ## 2026-12-01 — `container-execution.md`: changelog issue references (verified at `7941369`)
 
