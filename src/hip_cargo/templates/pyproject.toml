@@ -32,6 +32,8 @@ dependencies = [
 #     other marker, e.g. "numpy>=2.3; python_version >= '3.11'". On 3.10,
 #     [full] then installs nothing and every command uses the container,
 #     instead of a partial stack failing part-way. tests/test_extras.py checks.
+#     Leave whitespace before the semicolon after a URL requirement,
+#     e.g. "pkg @ https://example.org/pkg.tar.gz ; python_version >= '3.11'".
 [project.optional-dependencies]
 full = []
 
@@ -85,8 +87,8 @@ markers = [
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.9.0",
-    "tbump>=6.11.0",
-    "pre-commit>=4.0.0",
+    "tbump>=6.11.0; python_version >= '3.11'",
+    "pre-commit>=4.0.0; python_version >= '3.11'",
 ]
 test = [
     "pytest>=8.0.0",

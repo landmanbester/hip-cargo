@@ -113,6 +113,11 @@ def test_init_produces_clean_project(monkeypatch: pytest.MonkeyPatch) -> None:
         for filepath in expected_files:
             assert (project_dir / filepath).exists(), f"Missing scaffold file: {filepath}"
 
+        # CI sets UV_PYTHON to each matrix leg, overriding the scaffold's .python-version.
+        hook_tool = "Scripts/pre-commit.exe" if os.name == "nt" else "bin/pre-commit"
+        has_pre_commit = (project_dir / ".venv" / hook_tool).exists()
+        assert (project_dir / ".git" / "hooks" / "pre-commit").exists() == has_pre_commit
+
         # GPU / RUN_ARGS knobs are scaffolded (commented) for discoverability.
         container_image = (project_dir / f"src/{pkg}/_container_image.py").read_text()
         assert "CONTAINER_IMAGE = " in container_image

@@ -91,10 +91,11 @@ markers = [
 ]
 
 [dependency-groups]
+# Keep local tools off 3.10 so uv can lock newer dependencies such as filelock.
 dev = [
-    "tbump>=6.11.0",
-    "pre-commit>=4.0.0",
-    "ipdb"
+    "tbump>=6.11.0; python_version >= '3.11'",
+    "pre-commit>=4.0.0; python_version >= '3.11'",
+    "ipdb; python_version >= '3.11'",
 ]
 test = [
     "git-cliff>=2.12",

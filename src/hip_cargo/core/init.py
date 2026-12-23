@@ -213,10 +213,15 @@ def init(
     _run_command(["git", "config", "user.email", author_email], cwd=project_dir)
     _run_command(["git", "add", "."], cwd=project_dir)
     _run_command(["git", "commit", "-m", "chore: initial project scaffold"], cwd=project_dir)
-    # default_install_hook_types in .pre-commit-config.yaml wires up both the
-    # pre-commit and commit-msg stages, so a plain install covers the
-    # conventional-pre-commit hook when --auto-changelog is enabled.
-    _run_command(["uv", "run", "pre-commit", "install"], cwd=project_dir)
+    # uv may select a different Python for the scaffold than the one running init.
+    python_version = subprocess.check_output(
+        ["uv", "run", "--no-sync", "python", "--version"], cwd=project_dir, text=True
+    )
+    if python_version.startswith("Python 3.10."):
+        print("  Skipping Git hooks on Python 3.10. Run 'uv run pre-commit install' with Python 3.11+ to enable them.")
+    else:
+        # default_install_hook_types covers both pre-commit and commit-msg.
+        _run_command(["uv", "run", "pre-commit", "install"], cwd=project_dir)
 
     print(f"\nDone! Project '{project_name}' is ready at {project_dir}")
     print(f"\n  cd {project_dir}")
